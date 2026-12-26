@@ -1,0 +1,523 @@
+# 🧭 Bussola
+
+**Organizzatore di viaggi local-first per iOS, Android e web**, con sezioni personalizzabili, allegati (PDF, foto, link) e un assistente AI che aggiorna l'itinerario e spunta la valigia. **Interfaccia e assistente in italiano e inglese.**
+
+> Un progetto per ogni viaggio. Dentro, le schede che ti servono: voli, pernottamenti, spostamenti, cibo tipico, biglietti, inventario, note… e tutto ciò che aggiungi tu.
+
+> **Percorso attuale del progetto:** `D:\bussola`
+> **Documenti per chi sviluppa:** `AGENTS.md` (regole operative per ogni sessione), `docs/PROJECT_STATE.md` (stato attuale, decisioni, log delle sessioni, roadmap), `docs/I18N.md` (come funziona e come si estende la UI bilingue).
+
+| Home | Dettaglio viaggio | Inventario |
+| --- | --- | --- |
+| ![Home con un viaggio](docs/screenshots/home-viaggi.jpg) | ![Dettaglio voli](docs/screenshots/dettaglio-voli.jpg) | ![Inventario con checklist](docs/screenshots/inventario.jpg) |
+| **Assistente AI** | **Nuovo viaggio** | **Impostazioni** |
+| ![Assistente AI al lavoro](docs/screenshots/assistente-ai.jpg) | ![Calendario nel form viaggio](docs/screenshots/calendario.jpg) | ![Impostazioni, backup e server AI](docs/screenshots/impostazioni.jpg) |
+| **English — viaggio** | **English — assistente demo** | **English — impostazioni** |
+| ![Dettaglio viaggio in inglese](docs/screenshots/dettaglio-voli-en.jpg) | ![Assistente demo in inglese](docs/screenshots/assistente-demo-en.jpg) | ![Impostazioni in inglese con selettore lingua](docs/screenshots/impostazioni-en.jpg) |
+
+*(Screenshot della versione web, 1000 px di larghezza. Su telefono l'interfaccia è la stessa, adattata alla larghezza dello schermo. La lingua si cambia al volo da Impostazioni.)*
+
+---
+
+## Indice
+
+1. [L'idea in breve](#1-lidea-in-breve)
+2. [Cosa sa fare oggi](#2-cosa-sa-fare-oggi)
+3. [Architettura e decisioni di progetto](#3-architettura-e-decisioni-di-progetto)
+4. [Struttura del repository](#4-struttura-del-repository)
+5. [Avvio rapido](#5-avvio-rapido)
+6. [Configurare l'assistente AI](#6-configurare-lassistente-ai)
+7. [Dati, allegati, backup e privacy](#7-dati-allegati-backup-e-privacy)
+8. [Test e verifiche](#8-test-e-verifiche)
+9. [Build e pubblicazione](#9-build-e-pubblicazione)
+10. [Limiti attuali e roadmap](#10-limiti-attuali-e-roadmap)
+
+---
+
+## 1. L'idea in breve
+
+Organizzare un viaggio significa tenere insieme cose diverse: un volo con il suo codice di prenotazione, un hotel con check-in e indirizzo, i biglietti dei musei, i piatti da provare, i treni, la lista di cosa mettere in valigia. Le app generaliste (note, fogli di calcolo, cartelle di file) costringono a inventarsi una struttura ogni volta.
+
+**Bussola** ribalta il problema:
+
+- **Un progetto per ogni viaggio** (nome, destinazione, date, copertina, note).
+- **Sezioni componibili**: ogni viaggio parte con le schede che scegli e puoi aggiungerne, rinominarle, riordinarle o eliminarle in qualsiasi momento.
+- **Campi giusti per ogni scheda**: un volo ha compagnia, numero, orari, codice; un ristorante ha piatto, zona, prezzo, consiglio. Niente moduli vuoti e identici per tutto.
+- **Risorse accanto agli elementi**: biglietti PDF, foto delle prenotazioni, link utili, salvati direttamente sull'elemento a cui servono.
+- **Un assistente AI** che capisce il linguaggio naturale e lavora sull'itinerario: «aggiungi in valigia adattatore e occhiali da sole», «sposta il volo di ritorno», «crea una sezione regali», «cosa mi manca?». Le modifiche compaiono subito nel viaggio.
+- **Local-first**: nessun account, nessun server dati. I viaggi e i file stanno sul dispositivo; un backup JSON (con allegati inclusi) permette di non perderli o spostarli su un altro telefono.
+
+---
+
+## 2. Cosa sa fare oggi
+
+### Viaggi
+
+- Creazione, modifica ed eliminazione di un viaggio con **emoji**, **colore di copertina** (8 palette), destinazione, date di partenza/ritorno e note.
+- **Stato automatico** calcolato rispetto a oggi: *Date da definire*, *Tra N giorni*, *Domani si parte*, *Si parte oggi*, *In corso · giorno X di Y*, *Concluso*.
+- Home con **ricerca** (in nome, destinazione, sezioni, titoli, campi e note), **filtri** (Tutti, In programma, In corso, Bozze, Conclusi), ordinamento intelligente (in corso → in programma → bozze → conclusi) e conto alla rovescia.
+- Calendario mensile integrato per scegliere le date (identico su iOS, Android e web, nessuna dipendenza nativa).
+
+### Sezioni ed elementi
+
+- 7 **sezioni standard** + **sezione personalizzata** (lista libera con titolo ed emoji a scelta).
+- Aggiunta, rinomina (titolo + emoji), riordino con frecce ed eliminazione con conferma.
+- Fino a 20 sezioni per viaggio; le sezioni standard sono uniche, le personalizzate sono illimitate.
+- **Inventario** con checklist, barra di avanzamento, percentuale, categorie e quantità: si spunta direttamente dalla lista.
+- Ogni elemento ha: titolo, campi specifici della sezione, note, allegati e (solo per l'inventario) stato "pronto".
+- Form "Nuovo elemento" con **Campi dinamici** in due colonne, pulsante **Salva e aggiungi un altro** per l'inventario (mantiene la categoria) e possibilità di modificare anche eventuali campi extra aggiunti dall'AI.
+
+| Sezione | A cosa serve | Campi principali |
+| --- | --- | --- |
+| ✈️ **Voli** | Tratte e prenotazioni | Compagnia, numero volo, partenza, arrivo, data, ora partenza/arrivo, codice prenotazione, costo, posto |
+| 🏨 **Pernottamenti** | Hotel, B&B, appartamenti | Indirizzo, check-in, check-out, codice, costo, telefono, link prenotazione |
+| 🚆 **Spostamenti** | Treni, bus, metro, transfer | Tipo, operatore, da, a, data, ora, biglietto/conferma, costo, link |
+| 🍝 **Cibo** | Cosa mangiare di tipico e dove | Tipo (piatto tipico, locale, street food…), dove, zona, prezzo indicativo, consiglio |
+| 🎟️ **Biglietti** | Musei, attrazioni, eventi | Luogo, data, ora, tipo di biglietto, costo, codice, link |
+| 🎒 **Inventario** | La valigia | Categoria, quantità + checklist con avanzamento |
+| 📝 **Note** | Appunti e promemoria | Titolo + testo libero |
+| 📌 **Personalizzata** | Qualsiasi altra esigenza | Titolo, testo, allegati, emoji a scelta |
+
+### Allegati
+
+- **File** scelti dal dispositivo (PDF, immagini, biglietti, documenti fino a **20 MB** ciascuno).
+- **Link** con etichetta e URL (http/https, mailto, tel), normalizzati automaticamente.
+- Apertura con il visualizzatore/condivisione di sistema su iOS/Android, nuova scheda sul web.
+- Su iOS/Android i file sono copiati nella cartella documenti dell'app; sul web sono salvati come Blob in **IndexedDB**. Il backup li include in base64.
+
+### Assistente AI
+
+- Chat per ogni viaggio, con cronologia salvata e cancellabile, suggerimenti rapidi e indicazione della modalità attiva (**AI connessa · modello** oppure **Modalità demo**).
+- **Modalità AI**: qualunque provider compatibile OpenAI con *function calling* (OpenAI, OpenRouter, Groq, Ollama, ecc.). Il modello vede lo stato del viaggio e può creare sezioni, aggiungere/modificare/eliminare elementi, spuntare la valigia, aggiornare i dati del viaggio.
+- **Modalità demo** (nessuna chiave richiesta): un parser locale gestisce i comandi più comuni in italiano e in inglese — vedi [Comandi della modalità demo](#comandi-della-modalità-demo).
+- **Lingua**: l'app invia la lingua dell'interfaccia (`it` o `en`) insieme alla richiesta; il prompt di sistema, le risposte, gli errori del provider e i testi dell'assistente demo seguono quella lingua.
+- Le modifiche chieste all'AI vengono restituite all'app come **operazioni validate** e applicate allo stato locale: l'interfaccia si aggiorna subito, senza ricaricare nulla.
+
+### Lingua dell'interfaccia (Italiano / English)
+
+- Selettore in **Impostazioni → Lingua dell'interfaccia**: il cambio è immediato in tutta l'app e resta salvato sul dispositivo.
+- Vengono tradotte tutte le stringhe dell'app, i titoli/descrizioni/campi delle sezioni standard, i nomi dei colori, le date e gli stati del viaggio.
+- Le sezioni standard non rinominate seguono la lingua (**Voli → Flights, Pernottamenti → Stays, Spostamenti → Transport, Cibo → Food, Biglietti → Tickets, Inventario → Packing list, Note → Notes, Sezione personalizzata → Custom section**); le sezioni rinominate, quelle personalizzate e i contenuti scritti dall'utente restano come sono.
+- L'assistente (demo e AI) risponde nella lingua dell'interfaccia; la modalità demo capisce anche i comandi inglesi (“Add adapter and sunglasses to my packing list”, “Mark the power bank as packed”, “What's missing?”, “Create a gifts section”).
+- Il viaggio di esempio viene creato nella lingua attiva al momento del caricamento (“Parigi in 5 giorni” / “Paris in 5 days”).
+- Dettagli tecnici ed estensione ad altre lingue: `docs/I18N.md`.
+
+### Dati e backup
+
+- Salvataggio automatico a ogni modifica; ricaricamento completo alla riapertura.
+- **Backup completo** in un file JSON: viaggi, sezioni, elementi, link e file allegati in base64. Export con download (web) o menu di condivisione (telefono), import con conferma e sostituzione dei dati attuali.
+- **Viaggio di esempio** "Parigi in 5 giorni" precaricabile con un tocco (voli, hotel, spostamenti, cibo, biglietti, valigia da 10 elementi, note e allegati di esempio).
+- **Cancellazione totale** dei dati locali con conferma.
+
+### Impostazioni
+
+- Indirizzo del server AI configurabile e persistente, con **verifica di connessione** e pulsante "Predefinito".
+- Statistiche dei dati locali, export/import backup, caricamento esempio, reset.
+
+---
+
+## 3. Architettura e decisioni di progetto
+
+```mermaid
+flowchart LR
+  subgraph D["📱 Dispositivo — iOS / Android / Web"]
+    UI["App Expo + React Native<br/>expo-router · TypeScript"]
+    CORE["@bussola/core<br/>tipi · template · operazioni · date"]
+    STORE["Store locale<br/>AsyncStorage + file / IndexedDB"]
+    UI --> CORE
+    UI --> STORE
+    STORE --> CORE
+  end
+
+  subgraph S["🖥️ Server AI — Node.js (opzionale in demo)"]
+    API["POST /api/ai/chat<br/>GET /api/health"]
+    TOOLS["Ciclo tool calling<br/>+ validazione operazioni"]
+    LLM["Provider compatibile OpenAI"]
+    API --> TOOLS --> LLM
+  end
+
+  UI -- "messaggi + snapshot del viaggio" --> API
+  API -- "risposta + operazioni" --> UI
+  STORE -- "backup JSON con allegati" --> FILE["📄 File di backup"]
+```
+
+### Perché queste scelte
+
+| Decisione | Motivazione |
+| --- | --- |
+| **Expo / React Native + TypeScript** | Un solo codice per iOS, Android e web; ecosistema maturo; test immediato nel browser. |
+| **Local-first** (AsyncStorage + filesystem / IndexedDB) | Zero costi di backend e zero account per l'MVP; funziona offline; privacy by design. Il modello dati è già pronto per una sincronizzazione futura. |
+| **`@bussola/core` condiviso** | Tipi, template delle sezioni, date, validazione, applicazione delle operazioni e viaggio demo vivono in un unico pacchetto usato da app e server: una sola fonte di verità, testabile senza interfaccia. |
+| **Server AI sottile e provider-agnostico** | La chiave API non entra mai nell'app. Il server espone solo `/api/ai/chat`, parla `/chat/completions` via `fetch` nativo e funziona con qualsiasi provider compatibile. |
+| **Le modifiche AI viaggiano come operazioni** | Invece di far scrivere direttamente il database all'AI, i tool producono una lista di operazioni (`add_item`, `update_item`, …) che l'app convalida e applica con le stesse funzioni pure usate dai test. È sicuro, tracciabile e aggiorna l'interfaccia in tempo reale. |
+| **Modalità demo integrata** | Senza chiave API l'app è comunque utile e dimostrabile: il server risponde con un parser italiano deterministico e nessuna chiamata di rete esterna. |
+| **Backup JSON autosufficiente** | Un solo file contiene tutto, allegati compresi: ripristino completo anche su un altro dispositivo. |
+| **Calendario e UI custom** | Il selettore date è fatto in casa per avere lo stesso aspetto e comportamento su tutte le piattaforme, senza moduli nativi aggiuntivi. |
+
+### Flusso di una richiesta AI
+
+1. L'utente scrive nella chat del viaggio. L'app invia al server la cronologia (ultimi 20 messaggi) e uno snapshot del viaggio (gli URI dei file locali restano sul dispositivo: esce solo il nome).
+2. Il server costruisce un prompt di sistema in italiano con data odierna, stato del viaggio e campi consigliati per sezione.
+3. Il modello risponde con `tool_calls`; il server li esegue su una copia del viaggio con gli stessi validatori di `@bussola/core`, restituendo al modello l'esito di ogni chiamata (compresi gli errori, così può correggersi).
+4. Al termine il server risponde con `{ reply, operations, mode, model }`.
+5. L'app convalida le operazioni (`parseOperations`), le applica con `applyOperations` e mostra nella chat l'elenco delle modifiche effettuate. Se qualcosa non è applicabile, viene saltato e segnalato.
+
+Limiti di sicurezza del ciclo: massimo 6 giri di tool, 40 chiamate/operazioni per richiesta, corpo HTTP 512 KB, timeout provider configurabile (default 30 s), storico di 20 messaggi, nessuna chiave o dettaglio sensibile restituito nei messaggi d'errore.
+
+---
+
+## 4. Struttura del repository
+
+```text
+bussola/
+├── app/                         # App Expo (iOS, Android, Web)
+│   ├── app.json                 # Config Expo (nome, icone, splash, plugin)
+│   ├── assets/images/           # Icone generate (app, adaptive Android, splash, favicon)
+│   └── src/
+│       ├── app/                 # Rotte expo-router
+│       │   ├── _layout.tsx      # Font, provider, Stack di navigazione
+│       │   ├── index.tsx        # Home: ricerca, filtri, lista viaggi, stato vuoto
+│       │   ├── settings.tsx     # Server AI, backup, esempio, reset
+│       │   └── trip/
+│       │       ├── new.tsx
+│       │       └── [id]/        # index (dettaglio) · edit · item · sections · assistant
+│       ├── components/          # UI riutilizzabile (Button, Field, Chip, DateField, ItemCard…)
+│       └── lib/
+│           ├── store.tsx        # Stato viaggi, persistenza, azioni
+│           ├── i18n.tsx         # I18nProvider, useI18n, translate, persistenza lingua
+│           ├── translations.ts  # Catalogo stringhe IT/EN (tipo TranslationKey)
+│           ├── attachments.ts   # File: filesystem nativo / IndexedDB web
+│           ├── backup.ts        # Export/import JSON con allegati
+│           ├── ai.ts            # Client del server AI (invia anche locale)
+│           ├── settings.ts      # Preferenze e cronologia chat
+│           ├── confirm.ts       # Conferme/dialoghi multipiattaforma
+│           └── theme.ts         # Colori, tipografia, spaziature, ombre
+├── packages/core/               # @bussola/core — logica condivisa e testata
+│   └── src/                     # types · locale · templates · dates · trips · operations · sanitize · demo
+├── server/                      # @bussola/server — proxy AI Node.js
+│   ├── .env.example
+│   └── src/                     # main · http · chat · ai (tool/prompt) · demo IT/EN · config + test
+├── scripts/                     # mock provider, server anteprima web, postbuild, icone, PDF esempio
+├── samples/                     # biglietto-esempio.pdf per provare gli allegati
+├── docs/
+│   ├── PROJECT_STATE.md         # Stato attuale, decisioni, log sessioni, roadmap
+│   ├── I18N.md                  # Internazionalizzazione: come funziona e come estenderla
+│   └── screenshots/             # Schermate usate in questo README
+├── AGENTS.md                    # Guida operativa da leggere a inizio sessione
+└── README.md
+```
+
+**Stack e versioni principali** (installate dai `package.json`): Expo SDK 58, React Native 0.88, React 19.3, TypeScript 6, expo-router 58, Node 22+. Nessun framework di stato esterno: lo store è un Context con stato immutabile e salvataggio automatico. L'internazionalizzazione è fatta in casa (catalogo tipizzato + helper localizzati in `@bussola/core`), senza librerie i18n aggiuntive. Il server non ha dipendenze runtime oltre a `@bussola/core`.
+
+---
+
+## 5. Avvio rapido
+
+**Requisiti:** Node.js 22 o superiore e npm. Per provare su telefono: l'app **Expo Go** (SDK 58) o una build di sviluppo. Per iOS fisico senza Mac si usa Expo Go; per compilare gli store serve macOS/Xcode o EAS Build.
+
+```bash
+# dalla cartella bussola/
+npm install
+
+# Terminale 1 — server AI (parte in modalità demo se non c'è una chiave)
+npm run server            # → http://localhost:8787
+
+# Terminale 2 — app in sviluppo
+npm run web               # → http://localhost:8081 (si apre nel browser)
+npm run app               # → Expo Dev Server: QR code per Expo Go su iOS/Android
+```
+
+Al primo avvio l'app è vuota: tocca **Guarda un esempio** per caricare "Parigi in 5 giorni" e provare subito tutto. La lingua dell'interfaccia si cambia in **Impostazioni → Lingua dell'interfaccia** (Italiano / English) e viene ricordata.
+
+![Home al primo avvio](docs/screenshots/home-vuota.jpg)
+
+### Provare la versione web "da produzione"
+
+```bash
+npm run build:web         # export statico in app/dist + rifinitura index.html
+npm run preview           # → http://localhost:8080 (server statico SPA)
+```
+
+### Provare su telefono o emulatore
+
+| Dove | Indirizzo del server AI da impostare in **Impostazioni** |
+| --- | --- |
+| Browser sul computer | `http://localhost:8787` (predefinito) |
+| Simulatore iOS | `http://localhost:8787` (predefinito) |
+| Emulatore Android | `http://10.0.2.2:8787` (predefinito su Android) |
+| Telefono fisico (stessa rete Wi-Fi) | `http://<IP-del-computer>:8787`, es. `http://192.168.1.10:8787` |
+
+Il server ascolta su `0.0.0.0:8787`: al primo avvio Windows o macOS potrebbero chiedere di autorizzare la connessione in ingresso. In alternativa puoi avviare l'app senza server: la chat mostrerà "server non raggiungibile", ma tutto il resto funziona.
+
+### Script principali
+
+| Comando (dalla root) | Cosa fa |
+| --- | --- |
+| `npm run server` | Avvia il server AI (porta 8787, legge `server/.env` se presente) |
+| `npm run app` | Avvia Expo Dev Server (iOS, Android, web) |
+| `npm run web` | Avvia Expo in modalità web |
+| `npm run build:web` | Genera la build web statica in `app/dist` |
+| `npm run preview` | Serve `app/dist` su http://localhost:8080 |
+| `npm run mock-ai` | Avvia un finto provider OpenAI (porta 9797) per testare la modalità AI senza chiave |
+| `npm test` | Test automatici di core e server (56 test) |
+| `npm run typecheck` | Controllo TypeScript di core, server e app |
+| `npm run lint` | ESLint dell'app (config Expo) |
+| `node scripts/generate-icons.mjs` | Rigenera le icone PNG da SVG (richiede `sharp`, già devDependency) |
+| `node scripts/make-sample-pdf.mjs` | Rigenera `samples/biglietto-esempio.pdf` |
+
+---
+
+## 6. Configurare l'assistente AI
+
+### 6.1 Modalità disponibili
+
+| Modalità | Quando | Cosa succede |
+| --- | --- | --- |
+| **demo** | `AI_API_KEY` mancante in modalità `auto`, oppure `AI_MODE=demo` | Risponde il parser locale del server: nessuna chiamata esterna, nessun costo. |
+| **ai** | `AI_API_KEY` presente in modalità `auto`, oppure `AI_MODE=ai` | Il server chiama il provider configurato con tool calling. |
+
+### 6.2 Attivare un modello vero
+
+```bash
+# nella cartella server/
+cp .env.example .env        # su Windows: copy .env.example .env
+```
+
+Poi compila `server/.env`:
+
+```dotenv
+AI_MODE=auto
+AI_BASE_URL=https://api.openai.com/v1
+AI_API_KEY=sk-...           # la tua chiave, resta solo sul server
+AI_MODEL=gpt-4o-mini
+PORT=8787
+HOST=0.0.0.0
+AI_TIMEOUT_MS=30000
+CORS_ORIGIN=*
+```
+
+Riavvia `npm run server`. In Impostazioni tocca **Verifica connessione**: deve comparire *"Server connesso · modalità AI · modello …"*. Nella chat l'etichetta diventa **Bussola AI**.
+
+Esempi di provider (tutti compatibili con `/chat/completions` e function calling):
+
+| Provider | `AI_BASE_URL` | Esempio `AI_MODEL` | Note |
+| --- | --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` | |
+| OpenRouter | `https://openrouter.ai/api/v1` | `openai/gpt-4o-mini` | Header extra opzionali via `AI_EXTRA_HEADERS` |
+| Groq | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` | Veloce ed economico |
+| Ollama (locale) | `http://localhost:11434/v1` | `qwen2.5:7b` o `llama3.1` | `AI_API_KEY=ollama` (valore qualsiasi); il modello deve supportare i tool |
+| Altri compatibili | endpoint `/v1` del provider | — | LM Studio, vLLM, Together, ecc. |
+
+> Il modello deve supportare **function calling / tool calling**. Modelli troppo piccoli potrebbero rispondere in testo senza chiamare i tool: in quel caso l'app mostra la risposta ma nessuna modifica viene applicata.
+
+### 6.3 Come lavora il modello (strumenti disponibili)
+
+Il server passa al modello lo stato del viaggio in JSON compatto (id di sezioni ed elementi, campi, note, checklist) e questi tool:
+
+| Tool | Effetto |
+| --- | --- |
+| `add_section` | Crea una sezione standard (se non già presente) o personalizzata; restituisce `sectionId` |
+| `add_item` | Aggiunge un elemento a una sezione (campi, note, `done` per l'inventario) |
+| `add_checklist_items` | Aggiunge più elementi in blocco a una checklist, con categoria comune |
+| `update_item` | Aggiorna titolo, note, `done` e/o unisce campi (`""` rimuove un campo) |
+| `delete_item` | Elimina un elemento |
+| `update_trip` | Aggiorna nome, destinazione, date (YYYY-MM-DD o `null`), note |
+
+Il prompt di sistema istruisce il modello a: rispondere sempre in italiano, usare i tool per ogni modifica, non inventare prezzi/orari/conferme, interpretare le date relative rispetto a oggi, riassumere le modifiche fatte. Le operazioni restituite vengono validate (`parseOperations`) e applicate dall'app: se il modello sbaglia un id, il tool restituisce un errore e il modello può correggersi nello stesso scambio.
+
+### 6.4 Comandi della modalità demo
+
+Senza chiave API il parser locale di `server/src/demo.ts` capisce:
+
+- `aggiungi in valigia passaporto, occhiali e crema solare` (anche `aggiungi alla checklist …`)
+- `segna il passaporto come fatto`, `spunta il passaporto`, `ho messo il power bank in valigia`
+- `aggiungi cena al ristorante Da Mario alla sezione cibo` (crea la sezione standard se manca)
+- `aggiungi una nota: ricordarsi l’adattatore`
+- `crea sezione regali` (poi ci puoi aggiungere elementi citandola)
+- `cosa manca?` / `riepilogo` per lo stato del viaggio e della valigia
+- **Saluti e domande** generiche ricevono una spiegazione di cosa può fare la modalità demo.
+- **In inglese** (quando la lingua UI è English): `Add adapter and sunglasses to my packing list`, `Mark the power bank as packed`, `I've packed the power bank`, `Add dinner at Da Mario to the food section`, `Add a note: remember the adapter`, `Create a gifts section`, `What's missing?`, `Give me three tips for this trip`. Un viaggio creato in italiano risponde correttamente anche ai comandi inglesi (le sezioni vengono risolte per tipo).
+
+### 6.5 Provare la modalità AI senza chiave (provider finto)
+
+```bash
+# Terminale 1
+npm run mock-ai            # finto provider OpenAI su http://127.0.0.1:9797/v1
+
+# Terminale 2 — server AI (porta 8787) puntato al finto provider
+# macOS/Linux:
+AI_BASE_URL=http://127.0.0.1:9797/v1 AI_API_KEY=mock AI_MODEL=mock-gpt npm run server
+# Windows PowerShell:
+$env:AI_BASE_URL='http://127.0.0.1:9797/v1'; $env:AI_API_KEY='mock'; $env:AI_MODEL='mock-gpt'; npm run server
+```
+
+In Impostazioni lascia l'indirizzo predefinito `http://localhost:8787` e tocca **Verifica connessione**: deve comparire *"Server connesso · modalità AI · modello mock-gpt"*. Se hai già un server demo in ascolto sulla 8787, avvia il secondo con `PORT=8788` e usa `http://localhost:8788` nell'app. Il mock crea la sezione **Passeggiate**, aggiunge "Passeggiata a Belém" e spunta il primo elemento non pronto della valigia. Serve solo per test manuali dell'interfaccia.
+
+### 6.6 Sicurezza del server
+
+- La chiave API vive **solo** in `server/.env` (ignorato da git) e non viene mai registrata nei log né restituita nelle risposte d'errore.
+- Il server **non ha autenticazione**: pensalo per uso locale/LAN. Se lo esponi su Internet, mettilo dietro un reverse proxy con HTTPS e autenticazione, limita `CORS_ORIGIN` al tuo dominio e aggiungi rate limiting.
+- L'app invia al server solo messaggi e dati del viaggio; gli URI dei file locali vengono sostituiti con un segnaposto.
+
+---
+
+## 7. Dati, allegati, backup e privacy
+
+### Dove vivono i dati
+
+| Dato | iOS / Android | Web |
+| --- | --- | --- |
+| Viaggi, sezioni, elementi | `AsyncStorage` (chiave `bussola.trips.v1`, JSON) | `localStorage` (stessa chiave) |
+| File allegati | `<Documenti app>/bussola-attachments/<id>_<nome>` (expo-file-system) | Blob in IndexedDB, database `bussola-files`, store `files` |
+| Link | URI nel modello dell'elemento | Uguale |
+| Lingua dell'interfaccia | `AsyncStorage` (`bussola.settings.locale.v1`) | `localStorage` |
+| Indirizzo server AI | `AsyncStorage` (`bussola.settings.aiServerUrl.v1`) | `localStorage` |
+| Cronologia chat | `AsyncStorage` (`bussola.chat.v1.<tripId>`, ultimi 40 messaggi) | `localStorage` |
+
+Sul web, svuotare i dati del sito cancella anche i viaggi: usa il backup. Su iOS/Android i dati restano finché l'app non viene disinstallata o si tocca "Cancella tutti i dati".
+
+### Modello dati (semplificato)
+
+```ts
+Trip {
+  id, name, destination, emoji, color,
+  startDate, endDate,            // "YYYY-MM-DD" | null
+  notes, sections[], createdAt, updatedAt
+}
+
+Section {
+  id, type,                      // flights | lodging | transport | food | tickets | inventory | notes | custom
+  title, icon, items[], createdAt, updatedAt
+}
+
+Item {
+  id, title, done,               // done conta solo nelle checklist (inventario)
+  fields: Record<string,string>, // campi dinamici: { airline, from, date, confirmation, ... }
+  notes, attachments[], createdAt, updatedAt
+}
+
+Attachment {
+  id, name, mimeType, size,
+  kind: 'file' | 'link',
+  uri,                           // file locale / idb://<id> / URL
+  createdAt
+}
+```
+
+- Le date sono stringhe ISO `YYYY-MM-DD` interpretate come date locali; i campi data (`date`, `checkIn`, `checkOut`) vengono mostrati in italiano nelle card (es. "16 gen 2027").
+- Ogni modifica esterna (storage, backup, richiesta AI) passa da `sanitizeTrip` / `parseOperations`: i dati sporchi non rompono l'app.
+- `updatedAt` viene aggiornato a ogni modifica; i viaggi sono ordinati per stato e data.
+
+### Backup
+
+```json
+{
+  "app": "bussola",
+  "version": 1,
+  "exportedAt": "2026-12-26T19:31:00.000Z",
+  "trips": [ /* viaggi completi */ ],
+  "files": {
+    "att_…": { "name": "biglietto.pdf", "mimeType": "application/pdf", "base64": "JVBERi0x…" }
+  }
+}
+```
+
+- **Esporta** (Impostazioni → Backup e dati): sul web scarica `bussola-backup-AAAAMMGG-HHMM.json`; su telefono apre il menu di condivisione di sistema. Se un file non è più disponibile viene segnalato e il backup prosegue senza di esso.
+- **Importa**: seleziona un file `.json` esportato da Bussola, valida struttura e versione, ricrea gli allegati (filesystem o IndexedDB) e — dopo conferma — sostituisce i viaggi attuali. I file dei viaggi rimossi vengono eliminati.
+- Formato versionato (`version: 1`): eventuali migrazioni future hanno un punto d'ingresso unico.
+
+### Privacy
+
+- Nessun account, nessun analytics, nessuna pubblicità, nessun tracciamento.
+- Senza server AI configurato, l'app non effettua richieste di rete.
+- Con l'AI attiva, al server arrivano solo i dati del viaggio e i messaggi della chat; il provider scelto li elabora secondo la propria policy.
+
+---
+
+## 8. Test e verifiche
+
+```bash
+npm test            # 23 test @bussola/core + 33 test @bussola/server = 56 test
+npm run typecheck   # core + server + app, TypeScript strict
+npm run lint        # ESLint (app)
+npm run build:web   # export web di produzione
+```
+
+Cosa coprono i test automatici:
+
+- **`@bussola/core`** (23): parsing e formattazione date italiane e inglesi, intervalli, stati del viaggio in IT/EN, durata; operazioni (aggiunta, modifica con merge e rimozione campi, eliminazione, sezioni, `updateTrip` con correzione date, operazioni non valide saltate, nessuna mutazione dell'originale, etichette IT/EN); parsing difensivo di operazioni e link; titoli delle sezioni standard localizzati vs rinomine personalizzate, migrazione dei dati legacy (`titleIsCustom`), template EN; viaggio demo IT/EN; `sanitizeTrip` su dati sporchi; ordinamento e ricerca IT/EN.
+- **`@bussola/server`** (33): parser demo italiano (tutti i comandi, accenti, sezioni mancanti, errori) e inglese (riepilogo, checklist, spunta, sezioni, note, fallback, viaggio italiano risposto in inglese); ciclo AI con provider finto (tool call → risultato → risposta finale, più giri, recupero da errori del modello, limite di giri, timeout, errori 401/429/500, richiesta non valida, cronologia limitata, prompt e titoli localizzati in inglese, `add_section` con titolo inglese normalizzato, errori provider IT/EN); HTTP (health, CORS/preflight, chat demo e AI, JSON non valido, corpo troppo grande, 404, mappatura errori provider senza fuga di segreti).
+
+Verifica manuale end-to-end eseguita sulla build web (Chromium):
+
+- caricamento del viaggio di esempio, cambio sezione, spunta in checklist, persistenza dopo reload;
+- creazione elemento con categoria/quantità, salvataggio rapido e allegato **PDF** caricato (salvato in IndexedDB, riaperto dai metadati);
+- backup: export scaricato, contenuto verificato (viaggio + PDF in base64), import dopo aver cancellato IndexedDB e alterato i dati → viaggio e file ripristinati;
+- nuovo viaggio dal form con calendario, emoji, colore e sezioni iniziali;
+- gestione sezioni: rinomina, creazione personalizzata con emoji, riordino, eliminazione;
+- assistente in modalità demo (aggiunta elementi, operazioni mostrate in chat e applicate al viaggio);
+- modalità AI con il provider finto (`npm run mock-ai`): stato "AI connessa · mock-gpt", tool call multipli, sezione e elemento creati, valigia aggiornata, markdown renderizzato;
+- **interfaccia in inglese** (Chrome headless, 1000×850): cambio lingua da Impostazioni → card “Interface language”, banner e testi aggiornati subito, home vuota in inglese, viaggio demo “Paris in 5 days” con date (“16 Jan 2027”), stato (“In 21 days”), tab (“Flights”, “Stays”, “Transport”, “Food”, “Tickets”, “Packing list”, “Notes”, “Manage”), campi e note in inglese; suggerimento “Add adapter and sunglasses to my packing list” nell’assistente demo → risposta e operazioni in inglese, inventario “2 of 12 packed” con “Adapter” e “Sunglasses”; persistenza di lingua e dati dopo reload; nessun errore in console.
+
+**Non verificato in questo ambiente:** build native iOS/Android e prova su dispositivi fisici (qui non sono disponibili macOS/Xcode né Android SDK). Il codice non usa API native esclusive e tutte le librerie native sono incluse in Expo Go, ma la prima build reale va fatta con EAS o con gli strumenti locali. Non è stata provata nemmeno una chiamata a un provider AI reale con chiave: il flusso è coperto dai test con provider finto.
+
+---
+
+## 9. Build e pubblicazione
+
+### App (iOS e Android) con EAS
+
+1. Cambia `bundleIdentifier` (iOS) e `package` (Android) in `app/app.json` se `com.bussola.app` non è tuo.
+2. (Consigliato) crea un account gratuito su [expo.dev](https://expo.dev) e collega il progetto:
+
+   ```bash
+   cd app
+   npx eas-cli@latest init
+   npx eas-cli@latest build --platform android --profile preview   # APK/AAB di prova
+   npx eas-cli@latest build --platform ios --profile production    # build store
+   ```
+
+3. Icone e splash sono già generate in `app/assets/images/` (rigenerabili con `node scripts/generate-icons.mjs`).
+4. In produzione l'app deve conoscere l'URL HTTPS del server AI: o lo imposti in Impostazioni, oppure lo predefinisci con la variabile `EXPO_PUBLIC_AI_SERVER_URL` al momento della build (es. `EXPO_PUBLIC_AI_SERVER_URL=https://ai.tuodominio.it`).
+
+### Server AI
+
+- È un normale processo Node 22: `npm install && npm run server` (con le variabili d'ambiente del `.env`).
+- Può girare su qualsiasi VPS, container o piattaforma Node; esponilo dietro HTTPS e, prima di aprirlo a utenti pubblici, aggiungi autenticazione e rate limiting (vedi §6.6).
+- Verifica rapida: `GET /api/health` → `{ "ok": true, "service": "bussola-ai", "mode": "ai", "model": "…" }`.
+
+### Web
+
+- `npm run build:web` produce `app/dist` (SPA statica): pubblicala su Netlify, Vercel, GitHub Pages, Cloudflare Pages o qualsiasi hosting statico con fallback su `index.html`.
+- L'app web può essere installata come PWA-like dal browser ("Aggiungi alla schermata Home").
+
+---
+
+## 10. Limiti attuali e roadmap
+
+### Limiti noti dell'MVP
+
+- **Nessuna sincronizzazione tra dispositivi**: i dati sono locali + backup manuale.
+- **Server AI senza autenticazione**: adatto a LAN o dietro proxy protetto.
+- **Modalità demo** con comandi limitati (niente consigli di viaggio generati, niente comprensione libera).
+- L'AI non può creare allegati file né modificare le date di tutti i campi in modo strutturato (per le date dei voli aggiorna i campi testuali).
+- Gli elementi non si riordinano manualmente (l'ordine è quello di inserimento); si riordinano solo le sezioni.
+- Il backup con molti allegati può diventare grande (base64, ~33% in più) e viene costruito in memoria.
+- Tema solo chiaro; interfaccia in italiano.
+- Web: i dati dipendono da localStorage/IndexedDB del browser; la dimensione degli allegati è limitata a 20 MB per file.
+
+### Prossimi passi suggeriti (in ordine di valore)
+
+1. **Sincronizzazione cloud opzionale** (es. Supabase/Postgres + Storage) con conflitti risolti per `updatedAt`, lasciando il local-first come modalità offline.
+2. **Import intelligente dei documenti**: caricare PDF/email di conferma e far estrarre all'AI volo, hotel, date e codici proponendo l'elemento da creare; OCR delle foto.
+3. **Promemoria e notifiche locali**: check-in online, partenza volo, check-out hotel, "manca una settimana", checklist.
+4. **Campi personalizzati anche nelle sezioni standard** e template di viaggio salvabili/riutilizzabili.
+5. **Riordino elementi con drag & drop**, vista cronologica/calendario del viaggio, mappa con i luoghi.
+6. **Condivisione di un viaggio** (export leggibile/PDF o link condiviso) per gruppi.
+7. **Tema scuro, altre lingue oltre a italiano e inglese**, accessibilità avanzata (ruoli/etichette già presenti, da rifinire).
+8. **Test end-to-end** (Maestro o Detox) e pipeline CI con typecheck, lint, test, build web.
+9. **Autenticazione e quota sul server AI** prima di una distribuzione pubblica.
+
+---
+
+*Bussola 1.0.0 — progetto realizzato con Expo / React Native, TypeScript e un server AI compatibile OpenAI.*

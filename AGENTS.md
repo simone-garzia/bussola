@@ -1,0 +1,116 @@
+# AGENTS.md — Guida operativa per lavorare su Bussola
+
+> **Leggi questo file all'inizio di ogni sessione**, poi `docs/PROJECT_STATE.md` per lo stato aggiornato e la roadmap.
+> A fine sessione aggiorna `docs/PROJECT_STATE.md` (stato, log sessioni, test). Questo file contiene invece regole stabili: modificalo solo se cambia il modo di lavorare.
+
+## 1. Dove siamo
+
+- **Percorso del progetto: `D:\bussola`** (spostato da `C:\Users\TEMP.DESKTOP-A0TJKKP.029\bussola` il 26/12/2026). Se il progetto viene spostato di nuovo, aggiorna questo percorso e quello in `docs/PROJECT_STATE.md`.
+- Progetto **npm workspaces**: `app` (Expo / React Native), `server` (Node), `packages/core` (logica condivisa). Nessun backend dati: l'app è **local-first**.
+- Lingue UI supportate: **italiano (predefinito) e inglese**, con selettore in Impostazioni.
+
+## 2. Comandi essenziali (dalla root `D:\bussola`)
+
+| Comando | Cosa fa |
+| --- | --- |
+| `npm install` | Installa le dipendenze e ricrea i junction dei workspace (necessario dopo uno spostamento o cancellazione di `node_modules`) |
+| `npm test` | 56 test: 23 `@bussola/core` + 33 `@bussola/server` (node:test + tsx) |
+| `npm run typecheck` | `tsc --noEmit` su core, server e app |
+| `npm run lint` | ESLint dell'app (config Expo, `app/eslint.config.js`) |
+| `npm run server` | Server AI su `http://localhost:8787` (demo se manca `AI_API_KEY`; legge `server/.env`) |
+| `npm run web` | Expo dev server web su `http://localhost:8081` |
+| `npm run app` | Expo Dev Server (QR per Expo Go) |
+| `npm run build:web` | Export web statico in `app/dist` + rifinitura `index.html` |
+| `npm run preview` | Serve `app/dist` su `http://localhost:8080` (SPA fallback) |
+| `npm run mock-ai` | Provider OpenAI finto su `http://127.0.0.1:9797/v1` per provare la modalità AI senza chiave |
+| `node scripts/generate-icons.mjs` | Rigenera le icone PNG (sharp) |
+| `node scripts/make-sample-pdf.mjs` | Rigenera `samples/biglietto-esempio.pdf` |
+
+**Windows/PowerShell:** se `npm` è bloccato dalla execution policy, usa `cmd /c "npm ..."`. Da PowerShell imposta le variabili con `$env:NOME='valore'` prima del comando (`node --env-file-if-exists=.env` non sovrascrive quelle già presenti).
+
+Porte usate: app dev `8081`, web preview `8080`, server AI `8787`, mock provider `9797`.
+
+## 3. Regole d'oro (invarianti da non rompere)
+
+### Architettura e dati
+
+1. **Local-first**: i dati utente stanno solo sul dispositivo (AsyncStorage/localStorage, file in `<Documenti>/bussola-attachments` o Blob in IndexedDB `bussola-files`). Non introdurre un database remoto senza aver aggiornato backup, privacy e README.
+2. **`@bussola/core` è l'unica fonte di verità** per modello dati, template, date, validazione (`sanitize*`, `parseOperations`, `applyOperations`), demo. App e server importano da lì: non duplicare logica.
+3. **`node_modules/@bussola/core` è un junction di Windows con path assoluto**: dopo aver spostato/copiato il progetto, cancella `node_modules` e riesegui `npm install`.
+4. **Allegati**: gli URI dei file locali non devono mai uscire dal dispositivo (in `app/src/lib/ai.ts`, `tripForAi` li sostituisce con `file-locale`). Cancellare un file ha effetti permanenti: nel form elemento i file rimossi si eliminano solo al salvataggio/eliminazione effettiva (`removedFilesRef`).
+5. **Backup**: formato versionato `{ app: 'bussola', version: 1, exportedAt, trips, files: { [attId]: { name, mimeType, base64 } } }`. Se cambi il modello dati in modo incompatibile, aggiungi una migrazione in `sanitizeTrips`/`sanitizeTrip` o incrementa la versione con compatibilità.
+
+### Sezioni e lingua
+
+6. **Titoli delle sezioni standard**: nel modello sono salvati in forma canonica italiana (`Voli`, `Cibo`, …) con `titleIsCustom: false`; le sezioni rinominate o personalizzate hanno `titleIsCustom: true` e il titolo dell'utente. **In UI usa sempre `sectionDisplayTitle(section, locale)`** e `getTemplate(type, locale)` — mai `section.title` o `SECTION_TEMPLATES` direttamente per testi visibili. Per creare/rinominare usa `createSection` (core) e `renameSection` (store) che gestiscono il flag.
+7. **Nessuna stringa UI hardcoded**: tutti i testi visibili stanno in `app/src/lib/translations.ts` (`it` è la lingua di riferimento; `en: Record<TranslationKey, string>` obbliga TypeScript a segnalare chiavi mancanti). Nei componenti: `const { t, locale } = useI18n()`. Nelle funzioni di `app/src/lib/*`: passa `locale` e usa `translate(locale, chiave, params)`.
+8. **Nomi/date localizzati** passando `locale`: `getTripStatusInfo(trip, now, locale)`, `formatDateRange(..., locale)`, `formatDateIt(..., locale)`, `sectionCountLabel(section, locale)`, `matchesQuery(trip, q, locale)`, `fieldLabel(type, key, locale)`, `coverColorName(id, locale)`. Le date restano salvate in ISO `YYYY-MM-DD`.
+9. **Assistente AI**: l'app invia `locale` nel corpo di `/api/ai/chat`; il server lo valida con `normalizeLocale` (default `it`) e lo usa per prompt di sistema, risposte demo, messaggi d'errore del provider e titoli delle sezioni nello snapshot. Se aggiungi comandi demo, aggiungili in **italiano e inglese** (`server/src/demo.ts`).
+10. **Contenuti vs interfaccia**: cambiare lingua traduce l'interfaccia (e i template), non i dati scritti dall'utente né i messaggi già in chat. Il viaggio demo viene creato nella lingua attiva al momento del caricamento (`buildDemoTrip(now, locale)`, `loadDemoTrip(locale)`); se esiste già (`trip_demo_parigi`) viene riaperto così com'è.
+
+### Flusso AI
+
+11. Il server non scrive mai dati: esegue i tool su una copia del viaggio (`TripToolbox`), restituisce `{ reply, operations, mode, model }`; l'app valida (`parseOperations`) e applica le operazioni con `applyOperations(trip, ops, now, locale)` nello store. Le etichette delle operazioni mostrate in chat sono calcolate dall'app nella lingua corrente.
+12. Limiti da mantenere in `server/src/chat.ts`: 20 messaggi di cronologia, 6 giri di tool, 40 chiamate/operazioni, corpo HTTP 512 KB, timeout provider 30 s (configurabile). Le chiavi API restano solo in `server/.env` (mai loggare, mai restituire dettagli sensibili).
+13. La modalità demo è deterministica e senza rete: se modifichi i template o i titoli canonici, verifica che gli alias di sezione (`SECTION_ALIASES`, `SECTION_ALIASES_EN`) continuino a funzionare.
+
+### Codice e stile
+
+14. **React 19 + React Compiler lint**: niente `ref.current = ...` durante il render (usa `useEffect`), niente `setState` sincrono nel corpo di un `useEffect` (deriva lo stato o sposta in callback). Vedi `app/src/app/trip/[id]/index.tsx` (sezione attiva derivata) e `assistant.tsx` (`tripRef` aggiornato in effect).
+15. **Tipi React Native 0.88**: i ref sono istanze, non componenti: `useRef<ScrollViewInstance>(null)`, `useRef<TextInputInstance>(null)`, `forwardRef<TextInputInstance, Props>`. Non usare `useRef<typeof ScrollView>`.
+16. **Font display (Fraunces)**: lineHeight generoso per evitare il taglio dei glifi (es. `AppHeader` titolo 24/33, `paddingTop: 12`). Dopo modifiche all'header verifica visivamente su web.
+17. **Expo Router con typed routes**: naviga con oggetti `router.push({ pathname: '/trip/[id]/item', params: { id, sectionId } })`. Le nuove schermate vanno registrate in `app/src/app/_layout.tsx` e, se modali, con `presentation: 'modal'`.
+18. **Web output "single"**: `app/src/app/+html.tsx` NON viene usato; titolo/meta/sfondo di `index.html` sono rifiniti da `scripts/postbuild-web.mjs` dentro `npm run build:web`. Non aggiungere `+html.tsx`.
+19. **Colori/stili**: usa `app/src/lib/theme.ts` (palette terracotta/crema/ink, `type.*`, `radius.*`, `shadow.*`). Componenti base in `app/src/components/`: `Button`, `IconButton`, `TextField`, `Chip`, `Banner`, `SectionTitle`, `ProgressBar`, `DateField`, `AppHeader`, `RichText`, `TripCard`, `ItemCard`, `TripForm`. La UI è solo tema chiaro.
+20. **Dipendenze**: quelle native disponibili in Expo Go sono già installate. Il template Expo ha lasciato alcune dipendenze non usate (`@expo/ui`, `expo-glass-effect`, `expo-symbols`, `expo-image`, `expo-device`, `expo-web-browser`, `reanimated`, `gesture-handler`, `worklets`): non peggiorano il bundle (tree-shaking/Metro) ma puoi rimuoverle con attenzione e verificando `expo export`.
+21. **Navigazione e UX**: testi in italiano e inglese, tono amichevole; ogni pulsante/icona ha `accessibilityLabel` localizzato; i testi principali hanno `testID` stabili usati per test manuali/automazione.
+
+## 4. Mappa dei file (dove mettere le mani)
+
+| Cosa vuoi cambiare | File |
+| --- | --- |
+| Modello dati, operazioni AI, validazione | `packages/core/src/types.ts`, `operations.ts`, `sanitize.ts` |
+| Template sezioni, campi, etichette IT/EN, colori | `packages/core/src/templates.ts` |
+| Date, intervalli, stati viaggio IT/EN | `packages/core/src/dates.ts` |
+| Viaggio demo IT/EN | `packages/core/src/demo.ts` |
+| Stato app e azioni (crea/modifica/elimina, AI ops, demo) | `app/src/lib/store.tsx` |
+| Stringhe UI IT/EN | `app/src/lib/translations.ts` + `app/src/lib/i18n.tsx` |
+| Client server AI | `app/src/lib/ai.ts` |
+| File allegati (nativo/IndexedDB) | `app/src/lib/attachments.ts` |
+| Backup export/import | `app/src/lib/backup.ts` |
+| Preferenze (URL server, chat) | `app/src/lib/settings.ts` |
+| Tema | `app/src/lib/theme.ts` |
+| Schermate | `app/src/app/index.tsx`, `settings.tsx`, `trip/new.tsx`, `trip/[id]/{index,edit,item,sections,assistant}.tsx` |
+| Server HTTP / config | `server/src/http.ts`, `main.ts`, `config.ts`, `server/.env.example` |
+| Orchestrazione AI + tool | `server/src/ai.ts` (tool e prompt), `chat.ts` (validazione, tool loop, errori) |
+| Assistente demo IT/EN | `server/src/demo.ts` |
+| Script di supporto | `scripts/` (`serve-web.mjs`, `postbuild-web.mjs`, `mock-provider.mjs`, `generate-icons.mjs`, `make-sample-pdf.mjs`) |
+| Documentazione | `README.md` (utente), `AGENTS.md` (regole operative), `docs/PROJECT_STATE.md` (stato e log), `docs/I18N.md` (internazionalizzazione) |
+
+## 5. Workflow tipico di una sessione
+
+1. Leggi `docs/PROJECT_STATE.md` (stato, ultime sessioni, backlog).
+2. Controlla di essere in `D:\bussola` e che le dipendenze rispondano (`npm run typecheck` veloce come smoke test).
+3. Implementa la modifica mantenendo gli invarianti qui sopra; aggiorna le traduzioni **entrambe** (IT + EN) e i test.
+4. Esegui: `npm test`, `npm run typecheck`, `npm run lint`. Per modifiche UI/server: `npm run build:web`, avvia `npm run server` e `npm run preview`, verifica nel browser (console senza errori, flusso completo, lingua IT e EN).
+5. Aggiorna `docs/PROJECT_STATE.md`: data, snapshot, esito verifiche, log sessione, roadmap. Aggiorna `README.md` se cambia qualcosa per l'utente finale.
+
+### Definition of done
+
+- [ ] `npm test` verde (aggiorna il conteggio in README, `AGENTS.md`, `docs/PROJECT_STATE.md` se aggiungi test)
+- [ ] `npm run typecheck` pulito
+- [ ] `npm run lint` pulito
+- [ ] `npm run build:web` riesce
+- [ ] Funzionalità verificata nella UI web in **italiano e inglese** (o motivo esplicito se non applicabile)
+- [ ] `docs/PROJECT_STATE.md` aggiornato (log sessione + stato)
+
+## 6. Trappole note
+
+- **Spostamento del progetto**: i junction di `node_modules` puntano al percorso assoluto; ricorda `npm install` nella nuova posizione. Anche `.expo` e `app/dist` sono rigenerabili.
+- **Chiave API**: `server/.env` è ignorato da git; non crearlo con valori reali in commit o esempi. Senza chiave il server parte in demo.
+- **Server senza autenticazione**: va bene per LAN/locale; non esporlo a Internet senza reverse proxy/auth (vedi README §6.6).
+- **Mock provider**: `scripts/mock-provider.mjs` si aspetta lo snapshot del sistema per `add_section`/`add_item`; se cambi il formato del prompt o i titoli, aggiornalo.
+- **Test con date**: usare date fisse (`new Date(2026, 7, 12)`) e mai `new Date()` nei test; il viaggio demo è relativo a “oggi”.
+- **File picker nei test browser automatizzati**: i pulsanti che aprono il picker nativo non sono cliccabili da un agente; per caricare file si può iniettare/rendere visibile l'`<input type=file>` e usare l'upload del browser. È solo una tecnica di test, non fa parte dell'app.
+- **Screenshot**: quelli in `docs/screenshots/` sono catturati dalla build web (viewport 1000×700 CSS, DPR 1.25). Se cambi la UI, aggiorna gli screenshot principali.
+- **Non testato in questo ambiente**: build native iOS/Android su dispositivi reali (mancano macOS/Xcode e Android SDK). Le librerie native sono tutte compatibili con Expo Go.

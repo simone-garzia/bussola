@@ -1,0 +1,20 @@
+{
+  "name": "@bussola/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --import tsx src/main.ts",
+    "dev": "node --env-file-if-exists=.env --watch --import tsx src/main.ts",
+    "test": "node --import tsx --test src/demo.test.ts src/ai.test.ts src/http.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bussola/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "bussola",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bussola — organizzatore di viaggi local-first per iOS, Android e web, con assistente AI.",
+  "workspaces": [
+    "app",
+    "server",
+    "packages/*"
+  ],
+  "scripts": {
+    "app": "npm run start --workspace @bussola/app",
+    "web": "npm run web --workspace @bussola/app",
+    "server": "npm run start --workspace @bussola/server",
+    "build:web": "npm run export:web --workspace @bussola/app && node scripts/postbuild-web.mjs",
+    "preview": "node scripts/serve-web.mjs",
+    "mock-ai": "node scripts/mock-provider.mjs",
+    "test": "npm run test --workspace @bussola/core && npm run test --workspace @bussola/server",
+    "typecheck": "npm run typecheck --workspace @bussola/core && npm run typecheck --workspace @bussola/server && npm run typecheck --workspace @bussola/app",
+    "lint": "npm run lint --workspace @bussola/app"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "eas-cli": "^28.5.0",
+    "sharp": "^0.35.6"
+  }
+}

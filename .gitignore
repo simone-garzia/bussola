@@ -1,0 +1,13 @@
+node_modules/
+dist/
+web-build/
+.expo/
+.env
+.env.local
+*.tsbuildinfo
+.DS_Store
+npm-debug.log*
+coverage/
+app/android/
+app/ios/
+server/.data/
