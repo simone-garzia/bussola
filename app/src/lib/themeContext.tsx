@@ -76,6 +76,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
   }, [scheme, mode, setMode]);
 
+  // Web/PWA: aggiorna il colore della barra di stato/toolbar del browser e di iOS standalone.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', value.colors.bg);
+  }, [value.colors.bg]);
+
   if (!ready) return null;
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
