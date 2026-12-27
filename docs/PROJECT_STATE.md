@@ -255,7 +255,7 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 - **Distribuzione mobile**: una sola build Android `preview` (APK autonomo, 99,5 MB) fuori dal Play Store, senza aggiornamenti OTA; ogni modifica richiede una nuova build. La build `development` (APK 265,2 MB) richiede Metro acceso sul PC.
 - **iOS**: nessuna build finché non c'è un account Apple Developer Program; i comandi EAS non interattivi non possono completare login Apple/2FA/registrazione dispositivo. Su Windows non è possibile compilare localmente.
 - **Test su dispositivo**: gli APK non sono ancora stati installati né provati su telefoni reali; i test automatici/manuali restano sulla build web.
-- **Server AI sul telefono**: di default l'app usa la modalità demo; `localhost:8787` non funziona da un telefono, serve l'IP LAN del PC (stessa Wi-Fi) o un server pubblico HTTPS.
+- **Server AI sul telefono**: l'assistente (demo o AI) richiede il server; `localhost:8787` non funziona da un telefono, serve l'IP LAN del PC (stessa Wi-Fi) o un server pubblico HTTPS. Senza server il resto dell'app funziona e la chat mostra "server non raggiungibile".
 - **EAS build cloud**: richiede account Expo (`@zimogre/bussola`) e connessione; `eas build:download` salva nella cache temporanea di EAS CLI, poi l'APK va copiato in `builds/`.
 
 ---

@@ -100,7 +100,7 @@ Porte usate: app dev `8081`, web preview `8080`, server AI `8787`, mock provider
 24. **Development build ≠ app autonoma**: la build `development` contiene solo il dev client e carica il bundle da Metro (`npm run app` / `npx expo start --dev-client`) sulla stessa rete; per un'installazione che funziona da sola serve `preview` (Android APK) o `production`.
 25. **Login EAS**: l'account è `zimogre` (account EAS: `@zimogre/bussola`; esiste anche `zimogria`). In ambienti non interattivi la build iOS `development` fallisce finché non ci sono credenziali Apple configurate (Apple ID + 2FA + dispositivo registrato con `npx eas device:create`): serve Apple Developer Program attivo. `eas login --device` richiede approvazione umana nel browser.
 26. **Artefatti**: `eas build:download` salva nella cache di EAS CLI (`%LOCALAPPDATA%\Temp\eas-cli-nodejs\eas-build-run-cache`), non nella cwd; copia l'APK in `D:\bussola\builds\` con nome `bussola-<profilo>-<primi 8 caratteri id>.apk`.
-27. **Server AI su dispositivo**: `localhost:8787` sul telefono non punta al PC; in Impostazioni va messo `http://<IP-del-PC>:8787` (stessa Wi-Fi, server su `0.0.0.0`) o un URL HTTPS pubblico; altrimenti l'app usa la modalità demo.
+27. **Server AI su dispositivo**: `localhost:8787` sul telefono non punta al PC; in Impostazioni va messo `http://<IP-del-PC>:8787` (stessa Wi-Fi, server su `0.0.0.0`) o un URL HTTPS pubblico. La modalità demo è del server (`server/src/demo.ts`), non dell'app: senza server il resto dell'app funziona, ma la chat dell'assistente mostra "server non raggiungibile".
 
 ## 5. Workflow tipico di una sessione
 

@@ -502,7 +502,7 @@ Note operative:
 - **Artefatti locali** (scaricati con `eas build:download` e copiati a mano in `builds/`):
   - `builds/bussola-development-752c92d9.apk` — 265,2 MB, development client, sha256 `81378c4ea830b8403a4d63cf68bb6c02aa6d8db7f76f372289d26646d6b43c9e`
   - `builds/bussola-preview-45672de4.apk` — 99,5 MB, autonomo (contiene `assets/index.android.bundle`), sha256 `3a3d211445580bf0afabda59d7361d347f56c2b99cfddb816e649195e8d0a785`
-- **Server AI sul telefono**: in `preview` l'app parte in modalità demo. Per l'AI vera col server sul PC, imposta in Impostazioni `http://<IP-del-PC>:8787` (stessa Wi-Fi). Per una build destinata a più utenti serve un server pubblico HTTPS, predefinibile con `EXPO_PUBLIC_AI_SERVER_URL` al momento della build.
+- **Server AI sul telefono**: in `preview` l'app funziona senza PC, ma l'assistente (anche in modalità demo, che è del server) ha bisogno del server: da un telefono fisico l'indirizzo predefinito `localhost`/`10.0.2.2` non funziona, quindi imposta in **Impostazioni** `http://<IP-del-PC>:8787` (PC e telefono sulla stessa Wi-Fi, `npm run server` attivo; senza chiave il server risponde in demo). Per una build destinata a più utenti serve un server pubblico HTTPS, predefinibile con `EXPO_PUBLIC_AI_SERVER_URL` al momento della build.
 - **Aggiornamenti**: non è configurato EAS Update (OTA); ogni modifica al codice richiede una nuova build/APK.
 - Icone e splash sono già generate in `app/assets/images/` (rigenerabili con `node scripts/generate-icons.mjs`).
 
