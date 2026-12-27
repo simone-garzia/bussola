@@ -171,7 +171,8 @@ Limiti di sicurezza del ciclo: massimo 6 giri di tool, 40 chiamate/operazioni pe
 ```text
 bussola/
 ├── app/                         # App Expo (iOS, Android, Web)
-│   ├── app.json                 # Config Expo (nome, icone, splash, plugin)
+│   ├── app.json                 # Config Expo (nome, icone, splash, plugin, owner/projectId EAS)
+│   ├── eas.json                 # Profili EAS Build (development, development-simulator, preview, production)
 │   ├── assets/images/           # Icone generate (app, adaptive Android, splash, favicon)
 │   └── src/
 │       ├── app/                 # Rotte expo-router
@@ -199,6 +200,7 @@ bussola/
 │   └── src/                     # main · http · chat · ai (tool/prompt) · demo IT/EN · config + test
 ├── scripts/                     # mock provider, server anteprima web, postbuild, icone, PDF esempio
 ├── samples/                     # biglietto-esempio.pdf per provare gli allegati
+├── builds/                      # APK scaricati da EAS (ignorata da git)
 ├── docs/
 │   ├── PROJECT_STATE.md         # Stato attuale, decisioni, log sessioni, roadmap
 │   ├── I18N.md                  # Internazionalizzazione: come funziona e come estenderla
@@ -213,7 +215,7 @@ bussola/
 
 ## 5. Avvio rapido
 
-**Requisiti:** Node.js 22 o superiore e npm. Per provare su telefono: l'app **Expo Go** (SDK 58) o una build di sviluppo. Per iOS fisico senza Mac si usa Expo Go; per compilare gli store serve macOS/Xcode o EAS Build.
+**Requisiti:** Node.js 22 o superiore e npm. Per provare su telefono: l'app **Expo Go** (SDK 58), una build di sviluppo, oppure l'APK autonomo `preview` (vedi §9). Per compilare per gli store serve EAS Build (account Expo; per iOS anche Apple Developer Program).
 
 ```bash
 # dalla cartella bussola/
@@ -459,7 +461,11 @@ Verifica manuale end-to-end eseguita sulla build web (Chromium):
 - modalità AI con il provider finto (`npm run mock-ai`): stato "AI connessa · mock-gpt", tool call multipli, sezione e elemento creati, valigia aggiornata, markdown renderizzato;
 - **interfaccia in inglese** (Chrome headless, 1000×850): cambio lingua da Impostazioni → card “Interface language”, banner e testi aggiornati subito, home vuota in inglese, viaggio demo “Paris in 5 days” con date (“16 Jan 2027”), stato (“In 21 days”), tab (“Flights”, “Stays”, “Transport”, “Food”, “Tickets”, “Packing list”, “Notes”, “Manage”), campi e note in inglese; suggerimento “Add adapter and sunglasses to my packing list” nell’assistente demo → risposta e operazioni in inglese, inventario “2 of 12 packed” con “Adapter” e “Sunglasses”; persistenza di lingua e dati dopo reload; nessun errore in console.
 
-**Non verificato in questo ambiente:** build native iOS/Android e prova su dispositivi fisici (qui non sono disponibili macOS/Xcode né Android SDK). Il codice non usa API native esclusive e tutte le librerie native sono incluse in Expo Go, ma la prima build reale va fatta con EAS o con gli strumenti locali. Non è stata provata nemmeno una chiamata a un provider AI reale con chiave: il flusso è coperto dai test con provider finto.
+**Non verificato in questo ambiente:**
+
+- **iOS**: nessuna build iOS prodotta né provata su dispositivo (serve un account Apple Developer Program attivo e accesso interattivo all'Apple ID; su Windows non è possibile compilare localmente).
+- **Android su dispositivo fisico**: le build EAS `development` e `preview` sono state prodotte e scaricate (APK validi, vedi §9) ma non installate/provate su un telefono o emulatore reale in questo ambiente (niente adb/emulatore). La verifica funzionale resta quella sulla build web.
+- **Provider AI reale**: nessuna chiamata con chiave vera; il flusso è coperto dai test con provider finto e dalla modalità demo.
 
 ---
 
@@ -467,18 +473,38 @@ Verifica manuale end-to-end eseguita sulla build web (Chromium):
 
 ### App (iOS e Android) con EAS
 
-1. Cambia `bundleIdentifier` (iOS) e `package` (Android) in `app/app.json` se `com.bussola.app` non è tuo.
-2. (Consigliato) crea un account gratuito su [expo.dev](https://expo.dev) e collega il progetto:
+Il progetto è già collegato a EAS: **@zimogre/bussola** (`projectId` in `app/app.json` → `extra.eas.projectId`), repository Git inizializzato e `expo-dev-client` installato. I profili sono in `app/eas.json`:
 
-   ```bash
-   cd app
-   npx eas-cli@latest init
-   npx eas-cli@latest build --platform android --profile preview   # APK/AAB di prova
-   npx eas-cli@latest build --platform ios --profile production    # build store
-   ```
+| Profilo | Cosa produce | Da sapere |
+| --- | --- | --- |
+| `development` | APK Android (e IPA iOS) con **development client** | Installabile subito, ma per funzionare richiede il Metro server del PC (`npm run app` / `npx expo start --dev-client`) sulla stessa rete. Su iOS serve Apple Developer Program. |
+| `development-simulator` | Build per **simulatore iOS** | Nessuna firma Apple, ma serve un Mac con simulatore. |
+| `preview` | **APK Android autonomo** (bundle JS incluso) | Funziona senza PC, senza Expo Go e senza Metro: è l'app vera, da installare con "Installa da origini sconosciute". Su iOS è ad hoc: Apple Developer Program + dispositivo registrato (`npx eas device:create`). |
+| `production` | AAB per Google Play / IPA per App Store e TestFlight | Richiede account Google Play e Apple Developer Program; `autoIncrement` attivo. |
 
-3. Icone e splash sono già generate in `app/assets/images/` (rigenerabili con `node scripts/generate-icons.mjs`).
-4. In produzione l'app deve conoscere l'URL HTTPS del server AI: o lo imposti in Impostazioni, oppure lo predefinisci con la variabile `EXPO_PUBLIC_AI_SERVER_URL` al momento della build (es. `EXPO_PUBLIC_AI_SERVER_URL=https://ai.tuodominio.it`).
+Comandi (da `D:\bussola\app`; `eas-cli` è già tra le devDependency della root):
+
+```bash
+npx eas login                                  # oppure EXPO_TOKEN nell'ambiente
+npx eas build -p android --profile development # APK development client
+npx eas build -p android --profile preview     # APK autonomo
+npx eas build -p ios --profile development     # interattivo: Apple ID + 2FA + registrazione dispositivo
+npx eas build -p ios --profile production      # build store / TestFlight
+npx eas build:list --platform android --limit 5 --non-interactive   # stato build
+npx eas build:download --build-id <id>         # scarica l'artefatto
+```
+
+Note operative:
+
+- **EAS compila dal commit Git**: committa le modifiche prima di lanciare una build (il progetto ignora `node_modules/`, `dist/`, `.expo/`, `app/android/`, `app/ios/`, `builds/`).
+- **Firma Android**: EAS ha generato e custodisce il keystore; va conservato (le build future devono usare lo stesso).
+- **Firma iOS**: la distribuzione interna richiede Apple Developer Program attivo, accesso Apple ID con 2FA e UDID dell'iPhone registrato. In ambienti non interattivi (CI/agenti) la build iOS fallisce finché le credenziali non sono configurate.
+- **Artefatti locali** (scaricati con `eas build:download` e copiati a mano in `builds/`):
+  - `builds/bussola-development-752c92d9.apk` — 265,2 MB, development client, sha256 `81378c4ea830b8403a4d63cf68bb6c02aa6d8db7f76f372289d26646d6b43c9e`
+  - `builds/bussola-preview-45672de4.apk` — 99,5 MB, autonomo (contiene `assets/index.android.bundle`), sha256 `3a3d211445580bf0afabda59d7361d347f56c2b99cfddb816e649195e8d0a785`
+- **Server AI sul telefono**: in `preview` l'app parte in modalità demo. Per l'AI vera col server sul PC, imposta in Impostazioni `http://<IP-del-PC>:8787` (stessa Wi-Fi). Per una build destinata a più utenti serve un server pubblico HTTPS, predefinibile con `EXPO_PUBLIC_AI_SERVER_URL` al momento della build.
+- **Aggiornamenti**: non è configurato EAS Update (OTA); ogni modifica al codice richiede una nuova build/APK.
+- Icone e splash sono già generate in `app/assets/images/` (rigenerabili con `node scripts/generate-icons.mjs`).
 
 ### Server AI
 
@@ -503,8 +529,9 @@ Verifica manuale end-to-end eseguita sulla build web (Chromium):
 - L'AI non può creare allegati file né modificare le date di tutti i campi in modo strutturato (per le date dei voli aggiorna i campi testuali).
 - Gli elementi non si riordinano manualmente (l'ordine è quello di inserimento); si riordinano solo le sezioni.
 - Il backup con molti allegati può diventare grande (base64, ~33% in più) e viene costruito in memoria.
-- Tema solo chiaro; interfaccia in italiano.
+- Tema solo chiaro; interfaccia in italiano e inglese (contenuti utente e chat non tradotti).
 - Web: i dati dipendono da localStorage/IndexedDB del browser; la dimensione degli allegati è limitata a 20 MB per file.
+- **Distribuzione mobile**: l'APK `preview` Android è fuori dal Play Store (sideload) e senza aggiornamenti OTA; iOS richiede Apple Developer Program; nessuna build è ancora stata provata su un dispositivo fisico.
 
 ### Prossimi passi suggeriti (in ordine di valore)
 

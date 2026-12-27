@@ -8,6 +8,7 @@
 - **Percorso del progetto: `D:\bussola`** (spostato da `C:\Users\TEMP.DESKTOP-A0TJKKP.029\bussola` il 26/12/2026). Se il progetto viene spostato di nuovo, aggiorna questo percorso e quello in `docs/PROJECT_STATE.md`.
 - Progetto **npm workspaces**: `app` (Expo / React Native), `server` (Node), `packages/core` (logica condivisa). Nessun backend dati: l'app è **local-first**.
 - Lingue UI supportate: **italiano (predefinito) e inglese**, con selettore in Impostazioni.
+- **Git + EAS**: il repository Git è stato inizializzato il 27/12/2026 (EAS Build lo richiede). Progetto EAS collegato: **@zimogre/bussola** (`extra.eas.projectId` in `app/app.json`), `expo-dev-client` installato, `eas-cli` tra le devDependency della root, profili in `app/eas.json`. Gli APK scaricati stanno in `builds/` (ignorata da git).
 
 ## 2. Comandi essenziali (dalla root `D:\bussola`)
 
@@ -23,6 +24,11 @@
 | `npm run build:web` | Export web statico in `app/dist` + rifinitura `index.html` |
 | `npm run preview` | Serve `app/dist` su `http://localhost:8080` (SPA fallback) |
 | `npm run mock-ai` | Provider OpenAI finto su `http://127.0.0.1:9797/v1` per provare la modalità AI senza chiave |
+| `npx eas build -p android --profile development` (in `app/`) | Build cloud EAS: APK development client (richiede Metro acceso per funzionare) |
+| `npx eas build -p android --profile preview` (in `app/`) | Build cloud EAS: APK autonomo con bundle incluso |
+| `npx eas build -p ios --profile development` (in `app/`) | Build cloud EAS iOS: richiede Apple Developer Program e login Apple interattivo |
+| `npx eas build:list --platform android --limit 5 --non-interactive` | Stato delle build EAS |
+| `npx eas build:download --build-id <id>` (in `app/`) | Scarica l'artefatto; copialo poi in `builds/` |
 | `node scripts/generate-icons.mjs` | Rigenera le icone PNG (sharp) |
 | `node scripts/make-sample-pdf.mjs` | Rigenera `samples/biglietto-esempio.pdf` |
 
@@ -87,6 +93,15 @@ Porte usate: app dev `8081`, web preview `8080`, server AI `8787`, mock provider
 | Script di supporto | `scripts/` (`serve-web.mjs`, `postbuild-web.mjs`, `mock-provider.mjs`, `generate-icons.mjs`, `make-sample-pdf.mjs`) |
 | Documentazione | `README.md` (utente), `AGENTS.md` (regole operative), `docs/PROJECT_STATE.md` (stato e log), `docs/I18N.md` (internazionalizzazione) |
 
+### Build native ed EAS
+
+22. **EAS compila dal commit Git**: prima di `eas build` committa tutto (`.gitignore` esclude `node_modules/`, `dist/`, `.expo/`, `app/android/`, `app/ios/`, `builds/`, `.env`). Non committare mai APK/AAB/IPA né chiavi (`*.jks`, `*.p8`, `*.p12`, `*.mobileprovision`, `.env`).
+23. **Profili in `app/eas.json`**: `development` (dev client, distribuzione interna, APK), `development-simulator` (simulatore iOS), `preview` (APK autonomo), `production` (store, `autoIncrement`). Non rimuovere `owner` né `extra.eas.projectId` da `app/app.json`.
+24. **Development build ≠ app autonoma**: la build `development` contiene solo il dev client e carica il bundle da Metro (`npm run app` / `npx expo start --dev-client`) sulla stessa rete; per un'installazione che funziona da sola serve `preview` (Android APK) o `production`.
+25. **Login EAS**: l'account è `zimogre` (account EAS: `@zimogre/bussola`; esiste anche `zimogria`). In ambienti non interattivi la build iOS `development` fallisce finché non ci sono credenziali Apple configurate (Apple ID + 2FA + dispositivo registrato con `npx eas device:create`): serve Apple Developer Program attivo. `eas login --device` richiede approvazione umana nel browser.
+26. **Artefatti**: `eas build:download` salva nella cache di EAS CLI (`%LOCALAPPDATA%\Temp\eas-cli-nodejs\eas-build-run-cache`), non nella cwd; copia l'APK in `D:\bussola\builds\` con nome `bussola-<profilo>-<primi 8 caratteri id>.apk`.
+27. **Server AI su dispositivo**: `localhost:8787` sul telefono non punta al PC; in Impostazioni va messo `http://<IP-del-PC>:8787` (stessa Wi-Fi, server su `0.0.0.0`) o un URL HTTPS pubblico; altrimenti l'app usa la modalità demo.
+
 ## 5. Workflow tipico di una sessione
 
 1. Leggi `docs/PROJECT_STATE.md` (stato, ultime sessioni, backlog).
@@ -113,4 +128,4 @@ Porte usate: app dev `8081`, web preview `8080`, server AI `8787`, mock provider
 - **Test con date**: usare date fisse (`new Date(2026, 7, 12)`) e mai `new Date()` nei test; il viaggio demo è relativo a “oggi”.
 - **File picker nei test browser automatizzati**: i pulsanti che aprono il picker nativo non sono cliccabili da un agente; per caricare file si può iniettare/rendere visibile l'`<input type=file>` e usare l'upload del browser. È solo una tecnica di test, non fa parte dell'app.
 - **Screenshot**: quelli in `docs/screenshots/` sono catturati dalla build web (viewport 1000×700 CSS, DPR 1.25). Se cambi la UI, aggiorna gli screenshot principali.
-- **Non testato in questo ambiente**: build native iOS/Android su dispositivi reali (mancano macOS/Xcode e Android SDK). Le librerie native sono tutte compatibili con Expo Go.
+- **Non testato in questo ambiente**: installazione degli APK su dispositivi reali e build iOS (mancano device/emulatore, macOS/Xcode e credenziali Apple Developer). Dal 27/12/2026 esistono APK Android `development` e `preview` in `builds/` (prodotti da EAS); le librerie native restano compatibili con Expo Go.

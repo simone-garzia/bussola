@@ -3,13 +3,13 @@
 > **Documento vivo — punto di partenza di ogni sessione.** Leggilo dopo `AGENTS.md`.
 > A fine sessione aggiorna: data, snapshot, verifiche, log sessioni, backlog.
 >
-> **Ultimo aggiornamento:** 2026-12-26 · **Versione:** 1.0.0 (MVP + UI bilingue IT/EN) · **Percorso:** `D:\bussola`
+> **Ultimo aggiornamento:** 2026-12-27 · **Versione:** 1.0.0 (MVP + UI bilingue IT/EN + build Android dev/preview via EAS) · **Percorso:** `D:\bussola`
 
 ---
 
 ## 1. Stato in una schermata
 
-**Fase attuale:** MVP completo e funzionante, verificato end-to-end sulla build web. UI e assistente disponibili in **italiano e inglese**. Documentazione per utenti (`README.md`), agenti (`AGENTS.md`), i18n (`docs/I18N.md`) e stato (`questo file`) presenti.
+**Fase attuale:** MVP completo e funzionante, verificato end-to-end sulla build web. UI e assistente disponibili in **italiano e inglese**. Documentazione per utenti (`README.md`), agenti (`AGENTS.md`), i18n (`docs/I18N.md`) e stato (`questo file`) presenti. Il 27/12/2026 il progetto è stato collegato a **EAS** (`@zimogre/bussola`, repo Git inizializzato, `expo-dev-client` installato) e sono state prodotte le prime **build Android**: `development` (dev client) e `preview` (**APK autonomo** in `builds/`).
 
 | Area | Stato | Note |
 | --- | --- | --- |
@@ -24,12 +24,17 @@
 | Assistente AI (provider compatibile OpenAI) | ✅ Fatto / ⚙️ da configurare | Tool loop testato con provider finto; manca solo una chiave reale in `server/.env` |
 | Server AI con modalità demo automatica | ✅ Fatto | `/api/health`, `/api/ai/chat`; nessuna auth (solo LAN/locale) |
 | Build web di produzione | ✅ Fatto | `npm run build:web` → `app/dist`; `npm run preview` |
-| Build native iOS/Android su dispositivo | ⏳ Non verificato | Richiede EAS o macOS/Android SDK; librerie compatibili con Expo Go |
+| EAS: progetto, repo Git, `eas.json`, `expo-dev-client` | ✅ Fatto | `@zimogre/bussola` (`projectId` in `app.json`), profili `development`/`development-simulator`/`preview`/`production` |
+| Build Android `development` (dev client) | ✅ Fatto | Build `752c92d9…` (27/12); APK 265,2 MB in `builds/bussola-development-752c92d9.apk`; richiede Metro sul PC |
+| Build Android `preview` (APK autonomo) | ✅ Fatto | Build `45672de4…` (27/12); APK 99,5 MB con bundle incluso in `builds/bussola-preview-45672de4.apk` |
+| Installazione/prova su Android fisico | ⏳ Da fare | Nessun telefono/emulatore in questo ambiente: l'APK preview va installato e provato dall'utente |
+| Build iOS e prova su iPhone | ⏳ Bloccata | Serve Apple Developer Program attivo + Apple ID/2FA (login interattivo) e dispositivo registrato; `development-simulator` pronto per un eventuale Mac |
+| Pubblicazione Play Store / App Store | ❌ Non iniziata | Servono account store, privacy policy, `production` + `eas submit` |
 | Sincronizzazione cloud multi-dispositivo | ❌ Non iniziata | Backlog §8 |
 | Notifiche / promemoria | ❌ Non iniziate | Backlog §8 |
 | Test end-to-end automatici e CI | ❌ Non iniziati | Backlog §8 |
 
-**Prossimo passo consigliato:** configurare una chiave reale (o Ollama) in `server/.env` per provare l'AI vera, poi creare una build di sviluppo con EAS e provarla su iOS/Android reali.
+**Prossimo passo consigliato:** installare `builds/bussola-preview-45672de4.apk` su un Android reale e provare il flusso completo (viaggio demo, allegati, backup, assistente demo; poi AI vera con server sul PC o `.env` con chiave). In parallelo: provare un provider AI reale in `server/.env` e, per iPhone, decidere tra Expo Go (gratis) e Apple Developer Program (build nativa).
 
 ---
 
@@ -120,10 +125,19 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 - [x] Modalità AI con provider finto: stato “AI connessa · mock-gpt”, tool call multipli, operazioni applicate, markdown renderizzato
 - [x] Passaggio a **English** in Impostazioni: UI, date, template, demo EN e messaggi AI in inglese, persistenza dopo reload (verificato con Chrome headless via CDP: nessun errore console; dettagli nel log)
 
+### Build EAS Android (Sessione 3, 27/12/2026)
+
+- Progetto EAS **@zimogre/bussola** creato con `eas init --account zimogre`; `app.json` aggiornato (`owner`, `extra.eas.projectId = c783aafa-8d08-4bd4-8a29-50d05d6d18cb`); repo Git inizializzato e committato; `expo-dev-client` e `eas-cli` installati; `builds/` aggiunta a `.gitignore`.
+- Build Android `development` (`752c92d9-5357-4984-abd9-8e6e3eba16c3`): **FINISHED**; APK 265,2 MB, 10 dex, nessun bundle JS (dev client) → `builds/bussola-development-752c92d9.apk`; sha256 `81378c4ea830b8403a4d63cf68bb6c02aa6d8db7f76f372289d26646d6b43c9e`.
+- Build Android `preview` (`45672de4-b383-4387-9f9f-f6f01b182ff8`): **FINISHED**; APK 99,5 MB, 1 dex, `assets/index.android.bundle` incluso (autonomo) → `builds/bussola-preview-45672de4.apk`; sha256 `3a3d211445580bf0afabda59d7361d347f56c2b99cfddb816e649195e8d0a785`.
+- Integrità ZIP di entrambi gli APK verificata con Python `zipfile.testzip()` (ok); versionName `1.0.0`, versionCode/buildNumber `1`.
+- Dopo l'aggiunta di `expo-dev-client`: `npm test` 56/56 ✅, `npm run typecheck` ✅, `npm run lint` ✅.
+
 ### Non verificato in questo ambiente
 
-- Build native iOS/Android e prova su dispositivi fisici (mancano macOS/Xcode e Android SDK). Le librerie native usate sono tutte in Expo Go; la prima build vera va fatta con EAS o strumenti locali.
-- Provider AI reale (OpenAI/OpenRouter/Groq/Ollama): il flusso è testato con provider finto e test HTTP; manca una chiamata con chiave reale.
+- **iOS**: build non prodotta; `eas build -p ios --profile development --non-interactive` si ferma su "Failed to set up credentials" (servono Apple Developer Program attivo, Apple ID + 2FA e registrazione UDID, tutto interattivo). Su Windows non si compila localmente; resta pronto il profilo `development-simulator` per un eventuale Mac.
+- **Android su dispositivo fisico/emulatore**: APK prodotti e verificati come pacchetti, ma non installati né provati (niente adb/emulatore in questo ambiente); la verifica funzionale resta la build web.
+- **Provider AI reale** (OpenAI/OpenRouter/Groq/Ollama): flusso testato con provider finto e test HTTP; manca una chiamata con chiave reale.
 
 ### Screenshot
 
@@ -148,6 +162,9 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 | 2026-12-26 | UI bilingue IT/EN con catalogo piatto tipizzato e `locale` verso il server | Cambio lingua immediato, stringhe centralizzate, AI e demo coerenti con la lingua |
 | 2026-12-26 | Titoli standard canonici (IT) + `titleIsCustom` | Le sezioni standard seguono la lingua, le rinomine restano dell'utente; migrazione automatica dei dati legacy |
 | 2026-12-26 | `AGENTS.md` + `docs/PROJECT_STATE.md` + `docs/I18N.md` | Rendere ogni nuova sessione immediatamente produttiva |
+| 2026-12-27 | Repo Git inizializzato in `D:\bussola` (ramo `main`) | EAS Build compila dal commit Git; `builds/`, `node_modules/`, `dist/`, `.expo/` e segreti restano ignorati |
+| 2026-12-27 | EAS Build cloud + `expo-dev-client` (`app/eas.json`) | Nessun Android SDK né Mac richiesto; profili `development`, `development-simulator`, `preview`, `production` |
+| 2026-12-27 | `development` = dev client · `preview` = APK autonomo | La development carica il bundle da Metro sul PC; la preview include `index.android.bundle` e funziona senza PC né Expo Go |
 
 ---
 
@@ -177,6 +194,16 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
   - non rieseguita in questa sessione la verifica manuale IT completa della Sessione 1 (coperta dai test e dal typecheck); la verifica EN ha comunque esercitato anche il ritorno a schermate condivise IT/EN.
 - **Nota ambiente**: dopo il riavvio del server di sessione la shell è risultata temporaneamente bloccata; i comandi in coda sono poi terminati correttamente (`typecheck`, `lint`, `build:web` exit 0). Il primo `expo export` su `D:` è stato molto più lento che su `C:` (cache Metro vuota + disco più lento): i successivi export senza `--clear` sono più rapidi.
 
+### 2026-12-27 — Sessione 3: build di sviluppo e APK autonomo Android con EAS
+
+- **Obiettivo:** procedere con le build di sviluppo per iPhone/Android e consegnare una versione Android installabile senza dipendenze intermedie (Expo Go/Metro).
+- **Setup EAS:** login via device flow (`eas login --device` + codice + `--match 95`) come `zimogre`; `eas init --account zimogre` → progetto `@zimogre/bussola`; repo Git inizializzato (`main`), primo commit `e95ad24`; `expo-dev-client ~58.0.23` e `eas-cli ^28.5.0` aggiunti; `app/eas.json` con i 4 profili; `.gitignore` esteso con `builds/`.
+- **Build Android:** `development` (`752c92d9…`, FINISHED, APK 265,2 MB dev client) e `preview` (`45672de4…`, FINISHED, APK 99,5 MB autonomo con bundle JS incluso); entrambi scaricati in `builds/` (ignorata da git) con watcher automatici su `eas build:view` + `eas build:download`.
+- **iOS:** tentativo non interattivo fallito su credenziali Apple (atteso); serve Apple Developer Program + login interattivo, oppure Expo Go per test gratuiti su iPhone.
+- **Verifiche:** APK controllati come ZIP validi e per presencia/assenza del bundle (`zipfile.testzip`), sha256 registrati nel README §9; `npm test` 56/56, `typecheck`, `lint` ✅; non eseguita l'installazione su dispositivo fisico.
+- **Documentazione:** aggiornati `README.md` (§4 struttura, §5 requisiti, §8 non verificato, §9 profili e comandi EAS, §10 limiti), `AGENTS.md` (§1 git/EAS, §2 comandi, nuove regole 22–27) e questo file.
+- **Aperto / prossimo:** installare e provare `builds/bussola-preview-45672de4.apk` su Android reale; decidere su Apple Developer Program per iOS; provare un provider AI reale in `server/.env`; eventuale pubblicazione Play Store/App Store.
+
 <!-- TEMPLATE NUOVA SESSIONE
 ### AAAA-MM-GG — Sessione N: titolo breve
 
@@ -194,7 +221,9 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 | Priorità | Elemento | Stato | Note |
 | --- | --- | --- | --- |
 | Alta | Provare un provider AI reale (OpenAI/OpenRouter/Groq/Ollama) | Da fare | Serve solo `server/.env`; verificare qualità tool calling |
-| Alta | Build native EAS + prova su iOS/Android reali | Da fare | `eas init`, build preview; controllare DocumentPicker, condivisione, filesystem, safe area |
+| Alta | Installare e provare l'APK `preview` su un Android reale | Da fare | `builds/bussola-preview-45672de4.apk` (autonomo); controllare DocumentPicker, condivisione, filesystem, safe area, persistenza, backup con PDF |
+| Alta | Build iOS e prova su iPhone | Bloccata: serve Apple Developer Program | Credenziali Apple + UDID dispositivo; in alternativa Expo Go per i test o `development-simulator` su Mac |
+| Alta | Pubblicazione Play Store / App Store (profilo `production`) | Idea | AAB + `eas submit`/Play Console; privacy policy; server AI HTTPS per gli utenti |
 | Alta | Sincronizzazione cloud opzionale | Idea | Sync local-first con conflitti per `updatedAt`; serve backend/auth |
 | Media | Import intelligente documenti (PDF/email → elementi) + OCR foto | Idea | AI estrae volo/hotel/biglietti e propone operazioni |
 | Media | Promemoria e notifiche locali (check-in, partenza, check-out, valigia) | Idea | `expo-notifications` |
@@ -208,6 +237,7 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 | Bassa | Auth e rate limiting sul server AI | Da fare prima di esposizione pubblica | Vedi README §6.6 |
 | Bassa | Pulizia dipendenze inutilizzate del template Expo | Idea | Vedi `AGENTS.md` §3.20 |
 | Bassa | Screenshot da dispositivi reali nel README | Idea | Gli attuali sono da build web |
+| Bassa | EAS Update (OTA) e canali preview/production | Idea | Oggi ogni modifica richiede una nuova build; aggiungere `expo-updates` + `channel` in `eas.json` |
 
 ---
 
@@ -222,6 +252,11 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 - Modalità demo: comandi riconosciuti con regex (non comprensione libera); qualche frase insolita può non essere interpretata.
 - I messaggi di errore di `server/src/http.ts` (404, JSON non valido, corpo troppo grande) sono solo in italiano.
 - `scripts/mock-provider.mjs` è uno strumento di test: va allineato se cambia il formato dello snapshot nel prompt.
+- **Distribuzione mobile**: una sola build Android `preview` (APK autonomo, 99,5 MB) fuori dal Play Store, senza aggiornamenti OTA; ogni modifica richiede una nuova build. La build `development` (APK 265,2 MB) richiede Metro acceso sul PC.
+- **iOS**: nessuna build finché non c'è un account Apple Developer Program; i comandi EAS non interattivi non possono completare login Apple/2FA/registrazione dispositivo. Su Windows non è possibile compilare localmente.
+- **Test su dispositivo**: gli APK non sono ancora stati installati né provati su telefoni reali; i test automatici/manuali restano sulla build web.
+- **Server AI sul telefono**: di default l'app usa la modalità demo; `localhost:8787` non funziona da un telefono, serve l'IP LAN del PC (stessa Wi-Fi) o un server pubblico HTTPS.
+- **EAS build cloud**: richiede account Expo (`@zimogre/bussola`) e connessione; `eas build:download` salva nella cache temporanea di EAS CLI, poi l'APK va copiato in `builds/`.
 
 ---
 
