@@ -436,6 +436,18 @@ Oltre alla chat, il server espone endpoint gratuiti che non richiedono alcuna ch
 - **Prezzi e valutazioni**: nessun listino o recensione gratuita e senza chiave è disponibile; la fascia di prezzo è una stima (da categoria OSM o AI) e le «valutazioni» sono le stelle OSM quando presenti. Le recensioni complete si aprono su Google Maps con un link.
 - **Import prenotazione**: il PDF viene inviato al server Bussola (max 10 MB in base64) e resta allegato solo in locale; i link vengono scaricati solo se pubblici (niente localhost/reti private). Senza AI l'estrazione è euristica (data, ora, codice, link, indirizzo).
 
+### 6.8 Usare l'app sul telefono: server sul PC o server pubblico
+
+Le funzioni «online» (assistente, ricerca luoghi, percorsi, suggerimenti Cibo/Pernottamenti, import biglietti) hanno bisogno del **server Bussola** (`server/`). I dati del viaggio, la valigia, i suggerimenti già caricati (cache) e i link Google Maps funzionano anche senza.
+
+| Opzione | Come | Pro | Contro |
+| --- | --- | --- | --- |
+| **A. Server sul PC (LAN)** — gratis | Doppio clic su `Avvia server Bussola.cmd` nella cartella del progetto (oppure `npm run server`); il launcher stampa l'indirizzo, es. `http://192.168.1.138:8787`, da mettere in **Impostazioni → URL server AI** | Nessun costo, nessun account | Il PC deve essere acceso con il server in esecuzione e il telefono sulla stessa Wi-Fi; l'IP del PC può cambiare (DHCP) |
+| **B. Server pubblico** — gratis o pochi € | Pubblica la cartella `server/` su un host Node 22 (Render, Railway, Fly.io, VPS…) oppure esponi il PC con un tunnel (Cloudflare Tunnel, Tailscale Funnel). Metti l'URL **HTTPS** in Impostazioni | Funziona ovunque ci sia internet, senza PC acceso | Serve internet sul telefono e sul server; prima di esporlo aggiungi autenticazione/rate limiting (vedi §6.6) |
+| **C. Solo offline (senza server)** | Dati locali, valigia, backup, mappa (tile OSM) e link Google Maps | Zero dipendenze | Assistente, ricerca luoghi, percorsi, suggerimenti automatici e import richiedono il server; si potrebbe aggiungere in futuro un pacchetto di guide/suggerimenti preincluso nell'app |
+
+In ogni caso **serve internet** per i dati «vivi» (OpenStreetMap, Wikivoyage, provider AI, tile della mappa, Google Maps): il server fa da tramite e mette in cache i risultati. Il telefono non chiama mai direttamente quei servizi. Se l'app dice «Non riesco a raggiungere il server AI»: controlla che il server sia in esecuzione, prova dal browser del telefono `http://<IP-del-PC>:8787/api/health` (deve rispondere con `{"ok":true,...}`), verifica che telefono e PC siano sulla stessa Wi-Fi e che l'IP in Impostazioni sia quello attuale (il launcher lo mostra).
+
 ---
 
 ## 7. Dati, allegati, backup e privacy
