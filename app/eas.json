@@ -22,6 +22,9 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_AI_SERVER_URL": "https://bussola-server-e8av.onrender.com"
       }
     },
     "production": {
