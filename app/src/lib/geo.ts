@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { GeoPoint, Locale, TravelMode } from '@bussola/core';
+import { isLocalServerUrl, type GeoPoint, type Locale, type TravelMode } from '@bussola/core';
 
 import { translate } from './i18n';
 import { loadServerUrl } from './settings';
@@ -17,27 +17,33 @@ export class GeoClientError extends Error {
   }
 }
 
-const HEALTH_TIMEOUT_MS = 6000;
+const HEALTH_TIMEOUT_LOCAL_MS = 6000;
+// Un hosting gratuito (es. Render) mette il servizio in pausa dopo 15 minuti e può
+// impiegare fino a un minuto per riavviarsi: al primo contatto aspettiamo di più.
+const HEALTH_TIMEOUT_REMOTE_MS = 75_000;
 const HEALTH_TTL_MS = 30_000;
 /** Ultima verifica riuscita di `/api/health`, per URL del server. */
 const reachableAt = new Map<string, number>();
 
 /**
  * Verifica rapida che il server Bussola sia raggiungibile prima di una richiesta lunga.
- * Se il telefono non è sulla stessa rete del PC (o l'indirizzo è quello dell'emulatore
- * `10.0.2.2`), l'errore arriva in pochi secondi invece di restare in attesa per 60.
+ * In LAN, se il telefono non è sulla stessa rete del PC (o l'indirizzo è quello
+ * dell'emulatore `10.0.2.2`), l'errore arriva in pochi secondi invece di restare
+ * in attesa per 60. Per un server online il timeout è più lungo per consentire il risveglio.
  */
-async function ensureServerReachable(base: string, locale: Locale): Promise<void> {
+async function ensureServerReachable(base: string, locale: Locale, local: boolean): Promise<void> {
   if ((reachableAt.get(base) ?? 0) + HEALTH_TTL_MS > Date.now()) return;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), local ? HEALTH_TIMEOUT_LOCAL_MS : HEALTH_TIMEOUT_REMOTE_MS);
   try {
     const res = await fetch(`${base}/api/health`, { method: 'GET', signal: controller.signal });
     if (!res.ok) throw new Error(`health ${res.status}`);
     reachableAt.set(base, Date.now());
   } catch {
     reachableAt.delete(base);
-    throw new GeoClientError(translate(locale, 'geo.serverUnreachable', { url: base }));
+    throw new GeoClientError(
+      translate(locale, local ? 'geo.serverUnreachable' : 'geo.remoteUnreachable', { url: base }),
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -45,7 +51,8 @@ async function ensureServerReachable(base: string, locale: Locale): Promise<void
 
 async function requestJson<T>(path: string, init: RequestInit | undefined, locale: Locale, timeoutMs: number): Promise<T> {
   const base = (await loadServerUrl()).replace(/\/+$/, '');
-  if (timeoutMs >= 30000) await ensureServerReachable(base, locale);
+  const local = isLocalServerUrl(base);
+  if (timeoutMs >= 30000) await ensureServerReachable(base, locale, local);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
@@ -58,7 +65,9 @@ async function requestJson<T>(path: string, init: RequestInit | undefined, local
     if (name === 'AbortError' || name === 'TimeoutError') {
       throw new GeoClientError(translate(locale, 'geo.serverTimeout', { url: base }));
     }
-    throw new GeoClientError(translate(locale, 'geo.serverUnreachable', { url: base }));
+    throw new GeoClientError(
+      translate(locale, local ? 'geo.serverUnreachable' : 'geo.remoteUnreachable', { url: base }),
+    );
   }
   clearTimeout(timer);
   let data: unknown = null;

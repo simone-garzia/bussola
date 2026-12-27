@@ -1,0 +1,25 @@
+# Contesto Docker ridotto al minimo per il server Bussola.
+.git
+**/node_modules
+**/dist
+**/.expo
+**/.data
+**/.env
+**/.env.*
+*.apk
+*.aab
+*.ipa
+builds
+docs
+samples
+scripts
+app/src
+app/assets
+app/app.json
+app/eas.json
+app/tsconfig.json
+AGENTS.md
+README.md
+Dockerfile
+.dockerignore
+render.yaml

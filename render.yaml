@@ -1,0 +1,22 @@
+# Render Blueprint — server online gratuito di Bussola.
+# Uso: dashboard Render → New → Blueprint → collega il repository GitHub del progetto → Apply.
+# Crea un Web Service Docker (piano free) con URL HTTPS pubblico https://<nome>.onrender.com.
+# Nota: sul piano free Render mette il servizio in pausa dopo 15 minuti senza traffico;
+# al primo contatto può servire fino a ~1 minuto per il risveglio (l'app lo gestisce).
+services:
+  - type: web
+    name: bussola-server
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: AI_MODE
+        value: auto
+      - key: CORS_ORIGIN
+        value: "*"
+      # AI_API_KEY (facoltativa): aggiungila a mano nel pannello Render → Environment
+      # per attivare l'AI vera; senza chiave il server usa la modalità demo + Wikivoyage/OSM.

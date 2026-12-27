@@ -238,8 +238,12 @@ bussola/
 ├── scripts/                     # mock provider, server anteprima web, postbuild, icone, PDF esempio
 ├── samples/                     # biglietto-esempio.pdf per provare gli allegati
 ├── builds/                      # APK scaricati da EAS (ignorata da git)
+├── start-bussola-server.cmd     # Windows: doppio clic per avviare il server LAN e vedere l'IP del PC
+├── Dockerfile                   # Immagine di produzione del solo server (per hosting online)
+├── render.yaml                  # Blueprint Render: server online gratuito (piano Free)
 ├── docs/
 │   ├── PROJECT_STATE.md         # Stato attuale, decisioni, log sessioni, roadmap
+│   ├── DEPLOY_ONLINE.md         # Guida: server online gratuito (Render) senza PC accesso
 │   ├── I18N.md                  # Internazionalizzazione: come funziona e come estenderla
 │   └── screenshots/             # Schermate usate in questo README
 ├── AGENTS.md                    # Guida operativa da leggere a inizio sessione
@@ -314,7 +318,7 @@ Per usare sul telefono le funzioni online (**Cibo/Pernottamenti**, assistente, r
 | `npm run build:web` | Genera la build web statica in `app/dist` |
 | `npm run preview` | Serve `app/dist` su http://localhost:8080 |
 | `npm run mock-ai` | Avvia un finto provider OpenAI (porta 9797) per testare la modalità AI senza chiave |
-| `npm test` | Test automatici di core e server (74 test) |
+| `npm test` | Test automatici di core e server (75 test) |
 | `npm run typecheck` | Controllo TypeScript di core, server e app |
 | `npm run lint` | ESLint dell'app (config Expo) |
 | `node scripts/generate-icons.mjs` | Rigenera le icone PNG da SVG (richiede `sharp`, già devDependency) |
@@ -510,7 +514,7 @@ Attachment {
 ## 8. Test e verifiche
 
 ```bash
-npm test            # 31 test @bussola/core + 43 test @bussola/server = 74 test
+npm test            # 32 test @bussola/core + 43 test @bussola/server = 75 test
 npm run typecheck   # core + server + app, TypeScript strict
 npm run lint        # ESLint (app)
 npm run build:web   # export web di produzione
@@ -518,7 +522,7 @@ npm run build:web   # export web di produzione
 
 Cosa coprono i test automatici:
 
-- **`@bussola/core`** (31): parsing e formattazione date italiane e inglesi, intervalli, stati del viaggio in IT/EN, durata; operazioni (aggiunta, modifica con merge e rimozione campi, eliminazione, sezioni, `updateTrip` con correzione date, operazioni non valide saltate, nessuna mutazione dell'originale, etichette IT/EN); parsing difensivo di operazioni e link; titoli delle sezioni standard localizzati vs rinomine personalizzate, migrazione dei dati legacy (`titleIsCustom`), template EN; viaggio demo IT/EN; `sanitizeTrip` su dati sporchi; ordinamento e ricerca IT/EN; **geo** (distanza in linea d'aria, stime, formattazione, URL Google/Apple Maps, base del viaggio); **promemoria** (calcolo data/ora, offset, etichette); **lista valigia** (catalogo, stagione, durata, mare/montagna, IT/EN); **migrazione «Biglietti» → «Prenotazioni e visite»**; sanitize/operations di `geo`, `reminder`, `catalogId`.
+- **`@bussola/core`** (32): parsing e formattazione date italiane e inglesi, intervalli, stati del viaggio in IT/EN, durata; operazioni (aggiunta, modifica con merge e rimozione campi, eliminazione, sezioni, `updateTrip` con correzione date, operazioni non valide saltate, nessuna mutazione dell'originale, etichette IT/EN); parsing difensivo di operazioni e link; titoli delle sezioni standard localizzati vs rinomine personalizzate, migrazione dei dati legacy (`titleIsCustom`), template EN; viaggio demo IT/EN; `sanitizeTrip` su dati sporchi; ordinamento e ricerca IT/EN; **geo** (distanza in linea d'aria, stime, formattazione, URL Google/Apple Maps, base del viaggio); **promemoria** (calcolo data/ora, offset, etichette); **lista valigia** (catalogo, stagione, durata, mare/montagna, IT/EN); **migrazione «Biglietti» → «Prenotazioni e visite»**; **riconoscimento server locale/online** (`isLocalServerUrl`: localhost, 10.0.2.2, reti private e `.local` vs domini HTTPS pubblici); sanitize/operations di `geo`, `reminder`, `catalogId`.
 - **`@bussola/server`** (43): parser demo italiano e inglese; ciclo AI con provider finto; HTTP; **geo** (ricerca Nominatim con cache e validazione, routing OSRM con cache/fallback/stima, mezzi pubblici); **suggerimenti** (Wikivoyage elenchi/prosa/template, Overpass ordinato per distanza, fallback AI→Wikivoyage, cache e refresh, `priceLevel`/stelle OSM); **import prenotazione** (euristiche data/ora/codice/link, PDF con testo, PDF scansionato, link pubblico/privato, estrazione AI); endpoint HTTP integrati.
 
 Verifica manuale end-to-end eseguita sulla build web (Chromium):
@@ -600,6 +604,13 @@ Note operative:
 - È un normale processo Node 22: `npm install && npm run server` (con le variabili d'ambiente del `.env`).
 - Può girare su qualsiasi VPS, container o piattaforma Node; esponilo dietro HTTPS e, prima di aprirlo a utenti pubblici, aggiungi autenticazione e rate limiting (vedi §6.6).
 - Verifica rapida: `GET /api/health` → `{ "ok": true, "service": "bussola-ai", "mode": "ai", "model": "…" }`.
+
+### Server online gratuito (senza PC accesso)
+
+- Il server Bussola può girare su un hosting gratuito con HTTPS: così **tutte** le funzioni online (suggerimenti Cibo/Pernottamenti, assistente, ricerca luoghi, percorsi, import) funzionano dal telefono anche con i dati mobili e con il PC spento.
+- Nel repository sono pronti `Dockerfile` (immagine Node 22 del solo server, ~110 MB di dipendenze) e `render.yaml` (Blueprint **Render** piano Free: 750 h/mese, 512 MB RAM, 5 GB banda, nessuna carta richiesta; il servizio va in pausa dopo 15 minuti senza traffico e si risveglia in ~1 minuto).
+- Procedura completa passo-passo (GitHub → Render → verifica → collegamento dell'app, aggiornamenti, sicurezza, limiti, alternative): **[`docs/DEPLOY_ONLINE.md`](docs/DEPLOY_ONLINE.md)**.
+- L'app riconosce se l'indirizzo è locale o online (`isLocalServerUrl`): verso un server online aspetta fino a ~75 s il risveglio, mostra un messaggio di attesa dedicato e usa timeout più lunghi per chat e import. Per preimpostare l'URL nella build: variabile `EXPO_PUBLIC_AI_SERVER_URL` al momento della build EAS.
 
 ### Web
 

@@ -1,4 +1,4 @@
-import { parseOperations, type Locale, type Operation, type Trip } from '@bussola/core';
+import { isLocalServerUrl, parseOperations, type Locale, type Operation, type Trip } from '@bussola/core';
 
 import { translate } from './i18n';
 
@@ -31,7 +31,13 @@ function endpoint(serverUrl: string, path: string): string {
   return `${serverUrl.replace(/\/+$/, '')}${path}`;
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number, locale: Locale): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  locale: Locale,
+  remote: boolean,
+): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -39,13 +45,17 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
   } catch (error) {
     const name = (error as { name?: string } | null)?.name;
     if (name === 'AbortError' || name === 'TimeoutError') {
-      throw new AiClientError(translate(locale, 'ai.client.timeout'));
+      throw new AiClientError(translate(locale, remote ? 'ai.client.timeoutRemote' : 'ai.client.timeout'));
     }
     throw new AiClientError(translate(locale, 'ai.client.unreachable'));
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** Timeout per il controllo di salute: breve in LAN, lungo per un server online che potrebbe essere in pausa. */
+const HEALTH_TIMEOUT_LOCAL_MS = 8000;
+const HEALTH_TIMEOUT_REMOTE_MS = 65_000;
 
 async function readError(res: Response, locale: Locale): Promise<string> {
   let message = '';
@@ -62,7 +72,14 @@ async function readError(res: Response, locale: Locale): Promise<string> {
 
 /** Verifica che all'indirizzo risponda il server di Bussola e in quale modalità. */
 export async function checkAiHealth(serverUrl: string, locale: Locale = 'it'): Promise<AiHealth> {
-  const res = await fetchWithTimeout(endpoint(serverUrl, '/api/health'), { method: 'GET' }, 8000, locale);
+  const remote = !isLocalServerUrl(serverUrl);
+  const res = await fetchWithTimeout(
+    endpoint(serverUrl, '/api/health'),
+    { method: 'GET' },
+    remote ? HEALTH_TIMEOUT_REMOTE_MS : HEALTH_TIMEOUT_LOCAL_MS,
+    locale,
+    remote,
+  );
   if (!res.ok) throw new AiClientError(await readError(res, locale));
   let data: unknown;
   try {
@@ -111,6 +128,7 @@ export async function sendAiMessage(input: {
 }): Promise<AiChatResult> {
   const { serverUrl, history, trip } = input;
   const locale: Locale = input.locale ?? 'it';
+  const remote = !isLocalServerUrl(serverUrl);
   const res = await fetchWithTimeout(
     endpoint(serverUrl, '/api/ai/chat'),
     {
@@ -118,8 +136,9 @@ export async function sendAiMessage(input: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: history, trip: tripForAi(trip), locale }),
     },
-    input.timeoutMs ?? 60_000,
+    input.timeoutMs ?? (remote ? 90_000 : 60_000),
     locale,
+    remote,
   );
   if (!res.ok) throw new AiClientError(await readError(res, locale));
 

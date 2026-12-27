@@ -52,6 +52,7 @@ export const it = {
 
   // Client AI
   'ai.client.timeout': 'Il server AI non ha risposto in tempo. Controlla la connessione e riprova.',
+  'ai.client.timeoutRemote': 'Il server AI online non ha risposto in tempo. Se l’hosting gratuito lo aveva messo in pausa, il primo avvio può richiedere fino a un minuto: riprova tra poco.',
   'ai.client.unreachable': 'Non riesco a raggiungere il server AI. Controlla che sia avviato e che l’indirizzo in Impostazioni sia corretto.',
   'ai.client.notBussola': 'All’indirizzo indicato non risponde un server Bussola valido.',
   'ai.client.endpoint404': 'Il server risponde ma non è un server Bussola valido (endpoint non trovato). Controlla l’indirizzo.',
@@ -385,6 +386,9 @@ export const it = {
   'suggest.openSettings': 'Impostazioni',
   'geo.serverUnreachable': 'Non riesco a raggiungere il server Bussola su {url}. Su un telefono controlla di essere sulla stessa Wi-Fi del computer e imposta in Impostazioni l’indirizzo IP del PC (es. http://192.168.1.10:8787); sul computer avvia «npm run server» e consenti la connessione nel firewall.',
   'geo.serverTimeout': 'Il server Bussola su {url} non ha risposto in tempo. Controlla la connessione e riprova.',
+  'geo.remoteUnreachable': 'Non riesco a raggiungere il server Bussola online su {url}. Se l’hosting gratuito lo aveva messo in pausa, il primo avvio può richiedere fino a un minuto: tocca «Riprova». Altrimenti controlla la connessione a internet del telefono.',
+  'suggest.loadingRemote': 'Se il server online è in pausa, il primo caricamento può richiedere fino a un minuto.',
+  'settings.checkingRemote': 'Verifico la connessione al server… (se è un server online in pausa può volerci fino a un minuto)',
   'settings.emulatorUrlWarning': 'Stai usando l’indirizzo dell’emulatore Android (10.0.2.2): su un telefono fisico non funziona. Sostituiscilo con l’IP del computer nella stessa Wi-Fi (es. http://192.168.1.10:8787).',
   'suggest.refreshing': 'Aggiorno…',
   'suggest.updated': 'Aggiornato il {date}',
@@ -552,6 +556,7 @@ export const en: Record<TranslationKey, string> = {
 
   // AI client
   'ai.client.timeout': 'The AI server took too long to respond. Check your connection and try again.',
+  'ai.client.timeoutRemote': 'The online AI server did not respond in time. If the free hosting had put it to sleep, the first start can take up to a minute: please try again shortly.',
   'ai.client.unreachable': 'I can’t reach the AI server. Check that it is running and that the address in Settings is correct.',
   'ai.client.notBussola': 'No valid Bussola server is responding at this address.',
   'ai.client.endpoint404': 'The server responds but it is not a valid Bussola server (endpoint not found). Check the address.',
@@ -885,6 +890,9 @@ export const en: Record<TranslationKey, string> = {
   'suggest.openSettings': 'Settings',
   'geo.serverUnreachable': 'I can’t reach the Bussola server at {url}. On a phone, make sure you are on the same Wi-Fi as the computer and set the computer’s IP address in Settings (e.g. http://192.168.1.10:8787); on the computer run “npm run server” and allow the connection in the firewall.',
   'geo.serverTimeout': 'The Bussola server at {url} did not respond in time. Check the connection and try again.',
+  'geo.remoteUnreachable': 'I can’t reach the online Bussola server at {url}. If the free hosting had put it to sleep, the first start can take up to a minute: tap “Try again”. Otherwise check your phone’s internet connection.',
+  'suggest.loadingRemote': 'If the online server is asleep, the first load can take up to a minute.',
+  'settings.checkingRemote': 'Checking the server connection… (if it is an online server that was asleep, this can take up to a minute)',
   'settings.emulatorUrlWarning': 'You are using the Android emulator address (10.0.2.2): it does not work on a physical phone. Replace it with your computer’s IP on the same Wi-Fi (e.g. http://192.168.1.10:8787).',
   'suggest.refreshing': 'Refreshing…',
   'suggest.updated': 'Updated on {date}',

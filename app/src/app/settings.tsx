@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { SUPPORTED_LOCALES, formatDateIt, localeLabel, tripStats, type Locale } from '@bussola/core';
+import { SUPPORTED_LOCALES, formatDateIt, isLocalServerUrl, localeLabel, tripStats, type Locale } from '@bussola/core';
 import * as Device from 'expo-device';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -342,7 +342,12 @@ export default function SettingsScreen() {
               <Text style={styles.helperText}>{t(helperKey)}</Text>
               {emulatorUrlOnDevice ? <Banner tone="warning" message={t('settings.emulatorUrlWarning')} /> : null}
 
-              {check.state === 'checking' ? <Banner tone="info" message={t('settings.checking')} /> : null}
+              {check.state === 'checking' ? (
+                <Banner
+                  tone="info"
+                  message={t(isLocalServerUrl(serverUrl) ? 'settings.checking' : 'settings.checkingRemote')}
+                />
+              ) : null}
               {check.state === 'ok' ? (
                 <Banner
                   tone="success"

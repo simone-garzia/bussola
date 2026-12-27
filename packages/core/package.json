@@ -9,7 +9,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "node --import tsx --test src/dates.test.ts src/operations.test.ts src/trips.test.ts src/features.test.ts",
+    "test": "node --import tsx --test src/dates.test.ts src/operations.test.ts src/trips.test.ts src/features.test.ts src/serverUrl.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

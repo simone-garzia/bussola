@@ -7,6 +7,7 @@ import {
   googleMapsPlaceUrl,
   googleMapsSearchUrl,
   haversineMeters,
+  isLocalServerUrl,
   type GeoPoint,
   type Locale,
   type Section,
@@ -27,6 +28,7 @@ import {
   type TextSuggestion,
 } from '@/lib/geo';
 import { useI18n } from '@/lib/i18n';
+import { loadServerUrl } from '@/lib/settings';
 import { useTrips } from '@/lib/store';
 import { colors, fonts, radius } from '@/lib/theme';
 import type { TranslationKey } from '@/lib/translations';
@@ -457,6 +459,7 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
   // Chiave per cui è già stato tentato un caricamento automatico (riuscito o fallito):
   // evita che un errore di rete faccia ripartire il caricamento all'infinito.
   const [attemptedKey, setAttemptedKey] = useState<string | null>(null);
+  const [remoteServer, setRemoteServer] = useState(false);
 
   const load = useCallback(
     async (refresh: boolean) => {
@@ -533,7 +536,12 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
       <Pressable
         onPress={() => {
           // Riaprendo la scheda dopo un errore si ritenta una volta (senza loop automatici).
-          if (!open && error && !data) setAttemptedKey(null);
+          if (!open) {
+            void loadServerUrl()
+              .then((url) => setRemoteServer(!isLocalServerUrl(url)))
+              .catch(() => undefined);
+            if (error && !data) setAttemptedKey(null);
+          }
           setOpen((prev) => !prev);
         }}
         accessibilityRole="button"
@@ -559,7 +567,10 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
           {!destination ? null : loading ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator color={colors.primary} />
-              <Text style={styles.cardSubtitle}>{t('suggest.loading')}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardSubtitle}>{t('suggest.loading')}</Text>
+                {remoteServer ? <Text style={styles.cardSubtitle}>{t('suggest.loadingRemote')}</Text> : null}
+              </View>
             </View>
           ) : error && !data ? (
             <View style={styles.emptyBox}>
@@ -675,6 +686,7 @@ export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; sect
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   // Come per Cibo: un solo tentativo automatico per chiave, i retry restano manuali.
   const [attemptedKey, setAttemptedKey] = useState<string | null>(null);
+  const [remoteServer, setRemoteServer] = useState(false);
 
   const load = useCallback(
     async (refresh: boolean) => {
@@ -746,7 +758,12 @@ export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; sect
     <View style={styles.card} testID="stays-suggestions">
       <Pressable
         onPress={() => {
-          if (!open && error && !data) setAttemptedKey(null);
+          if (!open) {
+            void loadServerUrl()
+              .then((url) => setRemoteServer(!isLocalServerUrl(url)))
+              .catch(() => undefined);
+            if (error && !data) setAttemptedKey(null);
+          }
           setOpen((prev) => !prev);
         }}
         accessibilityRole="button"
@@ -772,7 +789,10 @@ export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; sect
           {!destination ? null : loading ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator color={colors.primary} />
-              <Text style={styles.cardSubtitle}>{t('suggest.loading')}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardSubtitle}>{t('suggest.loading')}</Text>
+                {remoteServer ? <Text style={styles.cardSubtitle}>{t('suggest.loadingRemote')}</Text> : null}
+              </View>
             </View>
           ) : error && !data ? (
             <View style={styles.emptyBox}>
