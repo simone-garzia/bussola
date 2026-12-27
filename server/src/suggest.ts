@@ -340,6 +340,62 @@ const OSM_FILTERS: Record<OsmKind, { query: string; cache: string }> = {
   },
 };
 
+/** Specchi pubblici di Overpass usati come fallback se l'endpoint principale non risponde. */
+const OVERPASS_MIRRORS = [
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.openstreetmap.fr/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
+const OVERPASS_ATTEMPT_TIMEOUT_MS = 8000;
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+function parseOsmElements(
+  elements: unknown[],
+  osmKind: OsmKind,
+  center: { lat: number; lng: number },
+): PlaceSuggestion[] {
+  const places: PlaceSuggestion[] = [];
+  const seen = new Set<string>();
+  for (const raw of elements) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const el = raw as { lat?: unknown; lon?: unknown; center?: { lat?: unknown; lon?: unknown }; tags?: Record<string, unknown> };
+    const lat = Number(el.lat ?? el.center?.lat);
+    const lng = Number(el.lon ?? el.center?.lon);
+    const tags = el.tags ?? {};
+    const name = typeof tags.name === 'string' ? tags.name.trim().slice(0, 120) : '';
+    if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const dedupe = `${name.toLocaleLowerCase('it-IT')}:${lat.toFixed(4)}:${lng.toFixed(4)}`;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    const street = typeof tags['addr:street'] === 'string' ? tags['addr:street'] : '';
+    const number = typeof tags['addr:housenumber'] === 'string' ? tags['addr:housenumber'] : '';
+    const address = [street, number].filter(Boolean).join(' ').trim();
+    const starsRaw = Number(tags.stars);
+    const stars = osmKind === 'stays' && Number.isFinite(starsRaw) && starsRaw >= 1 && starsRaw <= 5 ? starsRaw : undefined;
+    const kindValue = osmKind === 'food' ? tags.amenity : tags.tourism;
+    const kind = typeof kindValue === 'string' && kindValue ? kindValue : osmKind === 'food' ? 'restaurant' : 'hotel';
+    places.push({
+      name,
+      kind,
+      ...(osmKind === 'food' && typeof tags.cuisine === 'string' && tags.cuisine.trim() ? { cuisine: tags.cuisine.trim().slice(0, 80) } : {}),
+      ...(address ? { address: address.slice(0, 160) } : {}),
+      lat: Math.round(lat * 1e6) / 1e6,
+      lng: Math.round(lng * 1e6) / 1e6,
+      priceLevel: osmKind === 'food' ? foodPriceLevel(kind) : stayPriceLevel(kind, stars),
+      ...(stars !== undefined ? { rating: stars } : {}),
+    });
+  }
+  places.sort((a, b) => haversineMeters(center, a) - haversineMeters(center, b));
+  return places.slice(0, 12);
+}
+
 async function fetchOsmPlaces(
   config: ServerConfig,
   center: { lat: number; lng: number },
@@ -354,57 +410,41 @@ async function fetchOsmPlaces(
   if (cached) return cached;
   const around = `around:${Math.round(radiusMeters)},${center.lat.toFixed(6)},${center.lng.toFixed(6)}`;
   const query = `[out:json][timeout:20];(node${filter.query}(${around});way${filter.query}(${around}););out center tags 100;`;
-  try {
-    const res = await throttledOverpass(fetchOf(deps), config.overpassUrl ?? DEFAULT_OVERPASS_URL, {
-      method: 'POST',
-      headers: {
-        'User-Agent': userAgentOf(config),
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json',
-      },
-      body: `data=${encodeURIComponent(query)}`,
-      signal: AbortSignal.timeout(OVERPASS_TIMEOUT_MS),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { elements?: unknown[] };
-    const places: PlaceSuggestion[] = [];
-    const seen = new Set<string>();
-    for (const raw of data.elements ?? []) {
-      if (typeof raw !== 'object' || raw === null) continue;
-      const el = raw as { lat?: unknown; lon?: unknown; center?: { lat?: unknown; lon?: unknown }; tags?: Record<string, unknown> };
-      const lat = Number(el.lat ?? el.center?.lat);
-      const lng = Number(el.lon ?? el.center?.lon);
-      const tags = el.tags ?? {};
-      const name = typeof tags.name === 'string' ? tags.name.trim().slice(0, 120) : '';
-      if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-      const dedupe = `${name.toLocaleLowerCase('it-IT')}:${lat.toFixed(4)}:${lng.toFixed(4)}`;
-      if (seen.has(dedupe)) continue;
-      seen.add(dedupe);
-      const street = typeof tags['addr:street'] === 'string' ? tags['addr:street'] : '';
-      const number = typeof tags['addr:housenumber'] === 'string' ? tags['addr:housenumber'] : '';
-      const address = [street, number].filter(Boolean).join(' ').trim();
-      const starsRaw = Number(tags.stars);
-      const stars = osmKind === 'stays' && Number.isFinite(starsRaw) && starsRaw >= 1 && starsRaw <= 5 ? starsRaw : undefined;
-      const kindValue = osmKind === 'food' ? tags.amenity : tags.tourism;
-      const kind = typeof kindValue === 'string' && kindValue ? kindValue : osmKind === 'food' ? 'restaurant' : 'hotel';
-      places.push({
-        name,
-        kind,
-        ...(osmKind === 'food' && typeof tags.cuisine === 'string' && tags.cuisine.trim() ? { cuisine: tags.cuisine.trim().slice(0, 80) } : {}),
-        ...(address ? { address: address.slice(0, 160) } : {}),
-        lat: Math.round(lat * 1e6) / 1e6,
-        lng: Math.round(lng * 1e6) / 1e6,
-        priceLevel: osmKind === 'food' ? foodPriceLevel(kind) : stayPriceLevel(kind, stars),
-        ...(stars !== undefined ? { rating: stars } : {}),
+  // Endpoint principale (configurabile con OVERPASS_URL) + specchi di riserva: se il primo
+  // fallisce o risponde vuoto (es. rate limit da IP di datacenter) si prova il successivo.
+  const endpoints = [config.overpassUrl ?? DEFAULT_OVERPASS_URL, ...OVERPASS_MIRRORS].filter(
+    (url, index, all) => all.indexOf(url) === index,
+  );
+  const fetchImpl = fetchOf(deps);
+  for (const endpoint of endpoints) {
+    try {
+      const res = await throttledOverpass(fetchImpl, endpoint, {
+        method: 'POST',
+        headers: {
+          'User-Agent': userAgentOf(config),
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json',
+        },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: AbortSignal.timeout(OVERPASS_ATTEMPT_TIMEOUT_MS),
       });
+      if (!res.ok) {
+        console.warn(`[overpass] ${hostOf(endpoint)} ? HTTP ${res.status}`);
+        continue;
+      }
+      const data = (await res.json()) as { elements?: unknown[] };
+      const limited = parseOsmElements(Array.isArray(data.elements) ? data.elements : [], osmKind, center);
+      if (limited.length > 0) {
+        cache.set(key, limited, OVERPASS_TTL_MS);
+        return limited;
+      }
+      console.warn(`[overpass] ${hostOf(endpoint)} ? 0 elementi`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'errore';
+      console.warn(`[overpass] ${hostOf(endpoint)} ? ${message.slice(0, 120)}`);
     }
-    places.sort((a, b) => haversineMeters(center, a) - haversineMeters(center, b));
-    const limited = places.slice(0, 12);
-    cache.set(key, limited, OVERPASS_TTL_MS);
-    return limited;
-  } catch {
-    return null;
   }
+  return null;
 }
 
 // --- AI (opzionale) ---
