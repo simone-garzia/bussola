@@ -23,7 +23,7 @@ const SECTION_ALIASES: Record<Exclude<SectionType, 'custom'>, string[]> = {
   lodging: ['pernottamenti', 'pernottamento', 'hotel', 'alloggi', 'alloggio', 'dormire', 'lodging', 'b&b', 'bnb'],
   transport: ['spostamenti', 'spostamento', 'trasporti', 'trasporto', 'transport', 'treni', 'treno'],
   food: ['cibo', 'mangiare', 'food', 'ristoranti', 'ristorante', 'cucina'],
-  tickets: ['biglietti', 'biglietto', 'attivita', 'tickets', 'ingressi', 'musei'],
+  tickets: ['prenotazioni', 'prenotazione', 'visite', 'visita', 'biglietti', 'biglietto', 'attivita', 'tickets', 'ingressi', 'musei', 'museo'],
   inventory: ['inventario', 'valigia', 'checklist', 'bagaglio', 'inventory'],
   notes: ['note', 'nota', 'appunti', 'notes'],
 };
@@ -371,7 +371,7 @@ const SECTION_ALIASES_EN: Record<Exclude<SectionType, 'custom'>, string[]> = {
   lodging: ['stays', 'stay', 'accommodation', 'accommodations', 'hotels', 'hotel', 'lodging'],
   transport: ['transport', 'transportation', 'trains', 'train', 'getting around'],
   food: ['food', 'restaurants', 'restaurant', 'eat', 'dining'],
-  tickets: ['tickets', 'ticket', 'attractions', 'attraction'],
+  tickets: ['bookings', 'booking', 'visits', 'visit', 'tickets', 'ticket', 'attractions', 'attraction'],
   inventory: ['inventory', 'packing list', 'packing', 'checklist', 'suitcase', 'luggage', 'bag'],
   notes: ['notes', 'note'],
 };

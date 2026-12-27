@@ -8,7 +8,7 @@ import {
   SECTION_TEMPLATES,
   isDefaultSectionTitle,
 } from './templates';
-import type { Attachment, Item, Section, SectionType, Trip } from './types';
+import type { Attachment, GeoPoint, GeoSource, Item, ItemReminder, Section, SectionType, Trip } from './types';
 
 /**
  * Funzioni di normalizzazione difensive: accettano dati sconosciuti
@@ -95,11 +95,39 @@ export function sanitizeAttachments(raw: unknown, max = 60): Attachment[] {
   return out;
 }
 
+const GEO_SOURCES: GeoSource[] = ['search', 'manual', 'ai', 'import', 'suggestion', 'demo'];
+const MAX_REMINDER_MINUTES = 60 * 24 * 60; // 60 giorni
+
+/** Normalizza un luogo geografico: coordinate valide e metadati opzionali. */
+export function sanitizeGeo(raw: unknown): GeoPoint | undefined {
+  if (!isRecord(raw)) return undefined;
+  const lat = typeof raw.lat === 'number' ? raw.lat : typeof raw.lat === 'string' ? Number(raw.lat) : NaN;
+  const lng = typeof raw.lng === 'number' ? raw.lng : typeof raw.lng === 'string' ? Number(raw.lng) : NaN;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return undefined;
+  const point: GeoPoint = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+  const label = clampText(raw.label, 240).trim();
+  if (label) point.label = label;
+  if (typeof raw.source === 'string' && (GEO_SOURCES as string[]).includes(raw.source)) point.source = raw.source as GeoSource;
+  const fetchedAt = clampText(raw.fetchedAt, 40).trim();
+  if (fetchedAt) point.fetchedAt = fetchedAt;
+  return point;
+}
+
+/** Normalizza un promemoria: minuti prima dell'evento, tra 1 minuto e 60 giorni. */
+export function sanitizeReminder(raw: unknown): ItemReminder | undefined {
+  if (!isRecord(raw)) return undefined;
+  const minutes = typeof raw.minutesBefore === 'number' ? raw.minutesBefore : Number(raw.minutesBefore);
+  if (!Number.isFinite(minutes)) return undefined;
+  const rounded = Math.round(minutes);
+  if (rounded < 1 || rounded > MAX_REMINDER_MINUTES) return undefined;
+  return { minutesBefore: rounded };
+}
+
 export function sanitizeItem(raw: unknown, now: string = new Date().toISOString()): Item | null {
   if (!isRecord(raw)) return null;
   const title = clampText(raw.title, 160).trim();
   if (!title) return null;
-  return {
+  const item: Item = {
     id: clampText(raw.id, 80).trim() || newId('itm'),
     title,
     done: raw.done === true,
@@ -109,6 +137,13 @@ export function sanitizeItem(raw: unknown, now: string = new Date().toISOString(
     createdAt: clampText(raw.createdAt, 40) || now,
     updatedAt: clampText(raw.updatedAt, 40) || now,
   };
+  const geo = sanitizeGeo(raw.geo);
+  if (geo) item.geo = geo;
+  const reminder = sanitizeReminder(raw.reminder);
+  if (reminder) item.reminder = reminder;
+  const catalogId = clampText(raw.catalogId, 80).trim();
+  if (catalogId) item.catalogId = catalogId;
+  return item;
 }
 
 export function sanitizeSection(raw: unknown, now: string = new Date().toISOString()): Section | null {

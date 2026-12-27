@@ -1,10 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
+  DEFAULT_REMINDER_MINUTES,
+  REMINDER_PRESETS,
+  createReminder,
   fieldLabel,
+  findTripBase,
+  formatReminderOffset,
   getTemplate,
   sectionDisplayTitle,
   type Attachment,
   type FieldDef,
+  type GeoPoint,
   type Item,
   type Section,
   type Trip,
@@ -29,6 +35,7 @@ import { AppHeader } from '@/components/AppHeader';
 import { Button, IconButton } from '@/components/Button';
 import { TextField } from '@/components/Field';
 import { attachmentIcon, tryOpenAttachment } from '@/components/ItemCard';
+import { PlaceField } from '@/components/PlaceField';
 import { Banner, SectionTitle } from '@/components/ProgressBar';
 import {
   createLinkAttachment,
@@ -36,8 +43,9 @@ import {
   formatBytes,
   pickAndStoreFile,
 } from '@/lib/attachments';
-import { confirmAction } from '@/lib/confirm';
+import { confirmAction, notify } from '@/lib/confirm';
 import { useI18n } from '@/lib/i18n';
+import { notificationsSupported, requestNotificationPermission } from '@/lib/notifications';
 import { useTrips } from '@/lib/store';
 import { colors, fonts, layout, radius } from '@/lib/theme';
 
@@ -112,6 +120,11 @@ function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
   const sectionTitle = sectionDisplayTitle(section, locale);
   const checklist = section.type === 'inventory';
   const isEdit = Boolean(item);
+  const base = findTripBase(trip);
+  const showPlace = section.type !== 'inventory' && section.type !== 'notes';
+  const showReminder = section.type === 'tickets' || Boolean(item?.reminder);
+  const initialReminder = item ? (item.reminder?.minutesBefore ?? null) : section.type === 'tickets' ? DEFAULT_REMINDER_MINUTES : null;
+  const initialIsCustom = initialReminder !== null && !REMINDER_PRESETS.some((preset) => preset.minutesBefore === initialReminder);
 
   const initialFields: Record<string, string> = {};
   for (const def of template.fields) initialFields[def.key] = item?.fields[def.key] ?? '';
@@ -127,6 +140,21 @@ function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
   const [notes, setNotes] = useState(item?.notes ?? '');
   const [done, setDone] = useState(item?.done ?? false);
   const [attachments, setAttachments] = useState<Attachment[]>(item?.attachments ?? []);
+  const [geo, setGeo] = useState<GeoPoint | undefined>(item?.geo);
+  const [reminderMinutes, setReminderMinutes] = useState<number | null>(initialReminder);
+  const [customReminder, setCustomReminder] = useState(initialIsCustom);
+  const [customValue, setCustomValue] = useState(() => {
+    if (initialReminder === null) return '2';
+    if (initialReminder % 1440 === 0) return String(initialReminder / 1440);
+    if (initialReminder % 60 === 0) return String(initialReminder / 60);
+    return String(initialReminder);
+  });
+  const [customUnit, setCustomUnit] = useState<'minutes' | 'hours' | 'days'>(() => {
+    if (initialReminder === null) return 'hours';
+    if (initialReminder % 1440 === 0) return 'days';
+    if (initialReminder % 60 === 0) return 'hours';
+    return 'minutes';
+  });
   const removedFilesRef = useRef<Attachment[]>([]);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -186,7 +214,7 @@ function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
     removedFilesRef.current = [];
   };
 
-  const save = (continueAdding: boolean) => {
+  const save = async (continueAdding: boolean) => {
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       setTitleError(t('itemForm.titleError'));
@@ -199,6 +227,29 @@ function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
       const trimmed = value.trim();
       if (trimmed) cleanFields[key] = trimmed;
     }
+
+    // Promemoria: preset, personalizzato o nessuno.
+    let reminderToSave: { minutesBefore: number } | null = null;
+    if (customReminder) {
+      const amount = Number.parseInt(customValue.trim(), 10);
+      const factor = customUnit === 'days' ? 1440 : customUnit === 'hours' ? 60 : 1;
+      const created = amount >= 1 ? createReminder(amount * factor) : null;
+      if (!created) {
+        setFormError(t('itemForm.reminderCustomInvalid'));
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+        return;
+      }
+      reminderToSave = created;
+    } else if (reminderMinutes !== null) {
+      reminderToSave = createReminder(reminderMinutes);
+    }
+    setFormError(null);
+
+    if (reminderToSave && notificationsSupported) {
+      const granted = await requestNotificationPermission();
+      if (!granted) notify(t('itemForm.reminderTitle'), t('itemForm.reminderDenied'));
+    }
+
     const payload = {
       title: cleanTitle,
       fields: cleanFields,
@@ -208,13 +259,21 @@ function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
     };
 
     if (item) {
-      updateItem(trip.id, section.id, item.id, payload);
+      updateItem(trip.id, section.id, item.id, {
+        ...payload,
+        geo: geo ?? null,
+        reminder: reminderToSave,
+      });
       flushRemovedFiles();
       router.back();
       return;
     }
 
-    addItem(trip.id, section.id, payload);
+    addItem(trip.id, section.id, {
+      ...payload,
+      ...(geo ? { geo } : {}),
+      ...(reminderToSave ? { reminder: reminderToSave } : {}),
+    });
     if (!continueAdding) {
       router.back();
       return;
@@ -341,6 +400,105 @@ function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
                 testID="item-notes-input"
               />
             </View>
+
+            {showReminder ? (
+              <View style={styles.card} testID="reminder-card">
+                <SectionTitle title={t('itemForm.reminderTitle')} subtitle={t('itemForm.reminderSubtitle')} />
+                <View style={styles.reminderPills}>
+                  <Pressable
+                    onPress={() => {
+                      setCustomReminder(false);
+                      setReminderMinutes(null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: !customReminder && reminderMinutes === null }}
+                    testID="reminder-none"
+                    style={[styles.reminderPill, !customReminder && reminderMinutes === null && styles.reminderPillSelected]}
+                  >
+                    <Text style={[styles.reminderPillText, !customReminder && reminderMinutes === null && styles.reminderPillTextSelected]}>
+                      {t('itemForm.reminderNone')}
+                    </Text>
+                  </Pressable>
+                  {REMINDER_PRESETS.map((preset) => {
+                    const selected = !customReminder && reminderMinutes === preset.minutesBefore;
+                    return (
+                      <Pressable
+                        key={preset.id}
+                        onPress={() => {
+                          setCustomReminder(false);
+                          setReminderMinutes(preset.minutesBefore);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        testID={`reminder-preset-${preset.id}`}
+                        style={[styles.reminderPill, selected && styles.reminderPillSelected]}
+                      >
+                        <Text style={[styles.reminderPillText, selected && styles.reminderPillTextSelected]}>
+                          {formatReminderOffset(preset.minutesBefore, locale)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                  <Pressable
+                    onPress={() => setCustomReminder(true)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: customReminder }}
+                    testID="reminder-custom"
+                    style={[styles.reminderPill, customReminder && styles.reminderPillSelected]}
+                  >
+                    <Text style={[styles.reminderPillText, customReminder && styles.reminderPillTextSelected]}>
+                      {t('itemForm.reminderCustom')}
+                    </Text>
+                  </Pressable>
+                </View>
+                {customReminder ? (
+                  <View style={styles.customReminderRow}>
+                    <TextField
+                      label={t('itemForm.reminderNumber')}
+                      value={customValue}
+                      onChangeText={setCustomValue}
+                      keyboardType="numbers-and-punctuation"
+                      maxLength={4}
+                      containerStyle={styles.customReminderValue}
+                      testID="reminder-custom-value"
+                    />
+                    <View style={styles.customReminderUnitWrap}>
+                      <Text style={styles.subLabel}>{t('itemForm.reminderUnit')}</Text>
+                      <View style={styles.unitRow}>
+                        {(['minutes', 'hours', 'days'] as const).map((unit) => (
+                          <Pressable
+                            key={unit}
+                            onPress={() => setCustomUnit(unit)}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: customUnit === unit }}
+                            testID={`reminder-unit-${unit}`}
+                            style={[styles.unitPill, customUnit === unit && styles.reminderPillSelected]}
+                          >
+                            <Text style={[styles.reminderPillText, customUnit === unit && styles.reminderPillTextSelected]}>
+                              {unit === 'minutes' ? t('itemForm.unitMinutes') : unit === 'hours' ? t('itemForm.unitHours') : t('itemForm.unitDays')}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+                {!(fields.date ?? '').trim() ? <Text style={styles.reminderHint}>{t('itemForm.reminderNeedsDate')}</Text> : null}
+                {!notificationsSupported ? <Text style={styles.reminderHint}>{t('itemForm.reminderWeb')}</Text> : null}
+              </View>
+            ) : null}
+
+            {showPlace ? (
+              <View style={styles.card}>
+                <PlaceField
+                  value={geo}
+                  onChange={(next) => setGeo(next ?? undefined)}
+                  addressHint={fields.address || fields.place || ''}
+                  base={base}
+                  testID="place-field"
+                />
+              </View>
+            ) : null}
 
             <View style={styles.card}>
               <SectionTitle title={t('itemForm.docsTitle')} subtitle={t('itemForm.docsSubtitle')} />
@@ -483,7 +641,9 @@ function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
                 icon="checkmark"
                 size="lg"
                 fullWidth
-                onPress={() => save(false)}
+                onPress={() => {
+                  void save(false);
+                }}
                 testID="save-item"
               />
               {!isEdit && checklist ? (
@@ -493,7 +653,9 @@ function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
                   variant="secondary"
                   size="sm"
                   fullWidth
-                  onPress={() => save(true)}
+                  onPress={() => {
+                    void save(true);
+                  }}
                   testID="save-item-and-new"
                 />
               ) : null}
@@ -584,6 +746,35 @@ const styles = StyleSheet.create({
   fieldsWrap: { gap: 14 },
   fieldsGap: { gap: 14 },
   fieldRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  reminderPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  reminderPill: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reminderPillSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
+  reminderPillText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.inkSoft },
+  reminderPillTextSelected: { color: colors.white },
+  customReminderRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  customReminderValue: { width: 96 },
+  customReminderUnitWrap: { flex: 1, gap: 6 },
+  unitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  unitPill: {
+    minHeight: 50,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reminderHint: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.muted },
   sectionGap: { gap: 12, paddingTop: 4 },
   subLabel: {
     fontFamily: fonts.semibold,

@@ -1,16 +1,25 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
 import { AiError } from './ai';
+import { createJsonCache, type JsonCache } from './cache';
 import { RequestError, handleChat, type ChatDeps } from './chat';
 import { effectiveMode, type ServerConfig } from './config';
+import { handleGeoRoute, handleGeoSearch, type GeoDeps } from './geo';
+import { handleBookingImport } from './import';
+import { handleSuggestFood, handleSuggestStays } from './suggest';
 
 export interface ApiServerDeps extends ChatDeps {
   log?: (line: string) => void;
+  cache?: JsonCache;
+  /** Solo per i test: azzera l'attesa tra due chiamate a Nominatim. */
+  nominatimMinIntervalMs?: number;
 }
 
-const MAX_BODY_BYTES = 512 * 1024;
+const CHAT_BODY_BYTES = 512 * 1024;
+const IMPORT_BODY_BYTES = 12 * 1024 * 1024;
+const SUGGEST_BODY_BYTES = 32 * 1024;
 
-function readBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
+function readBody(req: IncomingMessage, maxBytes: number, tooLargeMessage: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -20,7 +29,7 @@ function readBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
       size += chunk.length;
       if (size > maxBytes) {
         settled = true;
-        reject(new RequestError('La richiesta è troppo grande (massimo 512 KB).', 413, 'payload_too_large'));
+        reject(new RequestError(tooLargeMessage, 413, 'payload_too_large'));
         req.resume();
         return;
       }
@@ -39,8 +48,8 @@ function readBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
   });
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  const buffer = await readBody(req, MAX_BODY_BYTES);
+async function readJson(req: IncomingMessage, maxBytes: number, tooLargeMessage: string): Promise<unknown> {
+  const buffer = await readBody(req, maxBytes, tooLargeMessage);
   const text = buffer.toString('utf8').trim();
   if (!text) throw new RequestError('Corpo della richiesta mancante.', 400, 'empty_body');
   try {
@@ -52,16 +61,24 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 
 export function createApiServer(config: ServerConfig, deps: ApiServerDeps = {}): Server {
   const log = deps.log ?? ((line: string) => console.log(line));
+  const cache = deps.cache ?? createJsonCache();
+  const geoDeps: GeoDeps = {
+    fetchImpl: deps.fetchImpl,
+    cache,
+    nominatimMinIntervalMs: deps.nominatimMinIntervalMs,
+    now: () => (deps.now ? deps.now.getTime() : Date.now()),
+  };
 
   return createServer((req: IncomingMessage, res: ServerResponse) => {
     const startedAt = Date.now();
     const method = req.method ?? 'GET';
-    let path = '/';
+    let url: URL;
     try {
-      path = new URL(req.url ?? '/', 'http://localhost').pathname;
+      url = new URL(req.url ?? '/', 'http://localhost');
     } catch {
-      path = '/';
+      url = new URL('http://localhost/');
     }
+    const path = url.pathname;
 
     const corsHeaders: Record<string, string> = {
       'Access-Control-Allow-Origin': config.corsOrigin,
@@ -101,8 +118,62 @@ export function createApiServer(config: ServerConfig, deps: ApiServerDeps = {}):
       }
 
       if (method === 'POST' && path === '/api/ai/chat') {
-        const body = await readJson(req);
+        const body = await readJson(req, CHAT_BODY_BYTES, 'La richiesta è troppo grande (massimo 512 KB).');
         const response = await handleChat(config, body, { fetchImpl: deps.fetchImpl, now: deps.now });
+        send(200, response);
+        return;
+      }
+
+      if (method === 'GET' && path === '/api/geo/search') {
+        const response = await handleGeoSearch(
+          config,
+          {
+            q: url.searchParams.get('q') ?? undefined,
+            lang: url.searchParams.get('lang') ?? undefined,
+            limit: url.searchParams.get('limit') ?? undefined,
+          },
+          geoDeps,
+        );
+        send(200, response);
+        return;
+      }
+
+      if (method === 'GET' && path === '/api/geo/route') {
+        const response = await handleGeoRoute(
+          config,
+          {
+            from: url.searchParams.get('from') ?? undefined,
+            to: url.searchParams.get('to') ?? undefined,
+            mode: url.searchParams.get('mode') ?? undefined,
+            lang: url.searchParams.get('lang') ?? undefined,
+          },
+          geoDeps,
+        );
+        send(200, response);
+        return;
+      }
+
+      if (method === 'POST' && path === '/api/suggest/food') {
+        const body = await readJson(req, SUGGEST_BODY_BYTES, 'La richiesta è troppo grande (massimo 32 KB).');
+        const response = await handleSuggestFood(config, body, geoDeps);
+        send(200, response);
+        return;
+      }
+
+      if (method === 'POST' && path === '/api/suggest/stays') {
+        const body = await readJson(req, SUGGEST_BODY_BYTES, 'La richiesta è troppo grande (massimo 32 KB).');
+        const response = await handleSuggestStays(config, body, geoDeps);
+        send(200, response);
+        return;
+      }
+
+      if (method === 'POST' && path === '/api/import/booking') {
+        const body = await readJson(
+          req,
+          IMPORT_BODY_BYTES,
+          'La richiesta è troppo grande (massimo 12 MB: PDF fino a 10 MB in base64).',
+        );
+        const response = await handleBookingImport(config, body, { fetchImpl: deps.fetchImpl });
         send(200, response);
         return;
       }
@@ -110,7 +181,15 @@ export function createApiServer(config: ServerConfig, deps: ApiServerDeps = {}):
       if (method === 'GET' && path === '/') {
         send(200, {
           service: 'bussola-ai',
-          endpoints: { health: 'GET /api/health', chat: 'POST /api/ai/chat' },
+          endpoints: {
+            health: 'GET /api/health',
+            chat: 'POST /api/ai/chat',
+            geoSearch: 'GET /api/geo/search?q=&lang=',
+            geoRoute: 'GET /api/geo/route?from=lat,lng&to=lat,lng&mode=',
+            suggestFood: 'POST /api/suggest/food',
+            suggestStays: 'POST /api/suggest/stays',
+            importBooking: 'POST /api/import/booking',
+          },
         });
         return;
       }

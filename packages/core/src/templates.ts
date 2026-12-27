@@ -95,18 +95,19 @@ export const SECTION_TEMPLATES: Record<SectionType, SectionTemplate> = {
   },
   tickets: {
     type: 'tickets',
-    title: 'Biglietti',
+    title: 'Prenotazioni e visite',
     icon: '🎟️',
-    description: 'Musei, attrazioni, eventi e ingressi prenotati.',
-    itemLabel: 'Biglietto o attività',
-    itemPlaceholder: 'es. Museo del Louvre',
-    addLabel: 'Aggiungi biglietto',
+    description: 'Visite guidate, musei, eventi e prenotazioni con biglietto, promemoria e indicazioni.',
+    itemLabel: 'Prenotazione o visita',
+    itemPlaceholder: 'es. Visita guidata al Louvre',
+    addLabel: 'Aggiungi prenotazione',
     accent: '#F7EBC6',
     fields: [
       { key: 'place', label: 'Luogo / Attrazione', placeholder: 'es. Museo del Louvre', half: true },
+      { key: 'type', label: 'Tipo', placeholder: 'es. Museo, visita guidata, evento', half: true },
+      { key: 'address', label: 'Indirizzo', placeholder: 'es. Rue de Rivoli, Parigi', long: true },
       { key: 'date', label: 'Data', placeholder: 'AAAA-MM-GG', keyboard: 'numbers-and-punctuation', half: true },
       { key: 'time', label: 'Ora', placeholder: 'es. 09:30', half: true },
-      { key: 'type', label: 'Tipo di biglietto', placeholder: 'es. Salta-fila, ridotto…', half: true },
       { key: 'price', label: 'Costo', placeholder: 'es. 22 €', half: true },
       { key: 'confirmation', label: 'Codice / Riferimento', placeholder: 'es. LOUVRE-123', half: true },
       { key: 'link', label: 'Link', placeholder: 'https://…', keyboard: 'url', long: true },
@@ -229,16 +230,17 @@ const TEMPLATE_TEXT_EN: Record<SectionType, TemplateTextEn> = {
     },
   },
   tickets: {
-    title: 'Tickets',
-    description: 'Museums, attractions, events and booked entrances.',
-    itemLabel: 'Ticket or activity',
-    itemPlaceholder: 'e.g. The Louvre',
-    addLabel: 'Add ticket',
+    title: 'Bookings & visits',
+    description: 'Guided tours, museums, events and bookings with tickets, reminders and directions.',
+    itemLabel: 'Booking or visit',
+    itemPlaceholder: 'e.g. Guided tour of the Louvre',
+    addLabel: 'Add booking',
     fields: {
       place: { label: 'Place / Attraction', placeholder: 'e.g. The Louvre' },
+      type: { label: 'Type', placeholder: 'e.g. Museum, guided tour, event' },
+      address: { label: 'Address', placeholder: 'e.g. Rue de Rivoli, Paris' },
       date: { label: 'Date', placeholder: 'YYYY-MM-DD' },
       time: { label: 'Time', placeholder: 'e.g. 09:30' },
-      type: { label: 'Ticket type', placeholder: 'e.g. Skip-the-line, reduced…' },
       price: { label: 'Cost', placeholder: 'e.g. €22' },
       confirmation: { label: 'Code / Reference', placeholder: 'e.g. LOUVRE-123' },
       link: { label: 'Link', placeholder: 'https://…' },
@@ -297,10 +299,15 @@ export function getTemplateList(locale: Locale = 'it'): SectionTemplate[] {
   return SECTION_ORDER.map((type) => getTemplate(type, locale));
 }
 
-/** Titoli di default (italiano e inglese) di una sezione standard. */
+/** Vecchi titoli predefiniti (prima dei cambi di nome): restano riconosciuti come standard. */
+const LEGACY_TITLES: Partial<Record<SectionType, string[]>> = {
+  tickets: ['Biglietti', 'Tickets'],
+};
+
+/** Titoli di default (italiano e inglese, più eventuali nomi storici) di una sezione standard. */
 export function defaultTitlesFor(type: SectionType): string[] {
   if (type === 'custom') return [];
-  return [SECTION_TEMPLATES[type].title, TEMPLATE_TEXT_EN[type].title];
+  return [SECTION_TEMPLATES[type].title, TEMPLATE_TEXT_EN[type].title, ...(LEGACY_TITLES[type] ?? [])];
 }
 
 function foldTitle(value: string): string {

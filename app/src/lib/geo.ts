@@ -1,0 +1,267 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { GeoPoint, Locale, TravelMode } from '@bussola/core';
+
+import { translate } from './i18n';
+import { loadServerUrl } from './settings';
+
+/**
+ * Client delle API geografiche e di suggerimento del server Bussola
+ * (proxy gratuito verso Nominatim, OSM routing, Overpass, Wikivoyage e AI opzionale).
+ * I suggerimenti vengono salvati in cache locale per funzionare anche offline.
+ */
+
+export class GeoClientError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GeoClientError';
+  }
+}
+
+async function requestJson<T>(path: string, init: RequestInit | undefined, locale: Locale, timeoutMs: number): Promise<T> {
+  const base = await loadServerUrl();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(`${base.replace(/\/+$/, '')}${path}`, { ...init, signal: controller.signal });
+  } catch {
+    clearTimeout(timer);
+    throw new GeoClientError(translate(locale, 'ai.client.unreachable'));
+  }
+  clearTimeout(timer);
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const message =
+      typeof data === 'object' && data !== null && typeof (data as { error?: unknown }).error === 'string'
+        ? (data as { error: string }).error
+        : translate(locale, 'ai.client.httpError', { status: res.status });
+    throw new GeoClientError(message);
+  }
+  return data as T;
+}
+
+// --- Ricerca luoghi ---
+
+export interface PlaceSearchResult {
+  name: string;
+  label: string;
+  lat: number;
+  lng: number;
+  type?: string;
+}
+
+export async function searchPlaces(query: string, locale: Locale): Promise<PlaceSearchResult[]> {
+  const data = await requestJson<{ results?: PlaceSearchResult[] }>(
+    `/api/geo/search?q=${encodeURIComponent(query)}&lang=${locale}`,
+    { method: 'GET' },
+    locale,
+    15000,
+  );
+  return Array.isArray(data.results) ? data.results : [];
+}
+
+// --- Percorsi ---
+
+export interface RouteInfo {
+  distanceMeters: number;
+  durationSeconds: number;
+  estimated: boolean;
+  source: 'osrm' | 'estimate';
+  mode: TravelMode;
+}
+
+/** Distanza e durata reali (o stimate) tra due punti. null se il server non è raggiungibile. */
+export async function fetchRouteInfo(
+  from: Pick<GeoPoint, 'lat' | 'lng'>,
+  to: Pick<GeoPoint, 'lat' | 'lng'>,
+  mode: TravelMode,
+  locale: Locale,
+): Promise<RouteInfo | null> {
+  try {
+    const params = `from=${from.lat.toFixed(6)},${from.lng.toFixed(6)}&to=${to.lat.toFixed(6)},${to.lng.toFixed(6)}&mode=${mode}&lang=${locale}`;
+    return await requestJson<RouteInfo>(`/api/geo/route?${params}`, { method: 'GET' }, locale, 12000);
+  } catch {
+    return null;
+  }
+}
+
+// --- Suggerimenti ---
+
+export type PriceLevel = 1 | 2 | 3;
+
+export interface TextSuggestion {
+  name: string;
+  description: string;
+  priceLevel?: PriceLevel;
+}
+
+export interface PlaceSuggestion {
+  name: string;
+  kind: string;
+  cuisine?: string;
+  address?: string;
+  lat: number;
+  lng: number;
+  priceLevel?: PriceLevel;
+  rating?: number;
+}
+
+export interface FoodSuggestData {
+  destination: string;
+  locale: Locale;
+  center: { lat: number; lng: number; label?: string } | null;
+  dishes: TextSuggestion[];
+  places: PlaceSuggestion[];
+  generatedAt: string;
+  sources: { dishes: 'ai' | 'wikivoyage' | 'none'; places: 'osm' | 'none' };
+  ai: boolean;
+}
+
+export interface StaysSuggestData {
+  destination: string;
+  locale: Locale;
+  center: { lat: number; lng: number; label?: string } | null;
+  areas: TextSuggestion[];
+  places: PlaceSuggestion[];
+  generatedAt: string;
+  sources: { areas: 'ai' | 'wikivoyage' | 'none'; places: 'osm' | 'none' };
+  ai: boolean;
+}
+
+const SUGGESTION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface CacheEnvelope<T> {
+  key: string;
+  data: T;
+}
+
+async function readSuggestionCache<T>(storageKey: string): Promise<CacheEnvelope<T> | null> {
+  try {
+    const raw = await AsyncStorage.getItem(storageKey);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const env = parsed as { key?: unknown; data?: unknown };
+    if (typeof env.key !== 'string' || typeof env.data !== 'object' || env.data === null) return null;
+    return { key: env.key, data: env.data as T };
+  } catch {
+    return null;
+  }
+}
+
+async function writeSuggestionCache<T>(storageKey: string, key: string, data: T): Promise<void> {
+  try {
+    await AsyncStorage.setItem(storageKey, JSON.stringify({ key, data }));
+  } catch {
+    // la cache è un'ottimizzazione: se non si salva, i suggerimenti arrivano comunque dal server
+  }
+}
+
+function isFresh(data: { generatedAt?: string }): boolean {
+  const time = data.generatedAt ? Date.parse(data.generatedAt) : NaN;
+  return Number.isFinite(time) && Date.now() - time < SUGGESTION_TTL_MS;
+}
+
+function placeKey(base: Pick<GeoPoint, 'lat' | 'lng'> | null | undefined): string {
+  return base ? `${base.lat.toFixed(2)},${base.lng.toFixed(2)}` : 'center';
+}
+
+export async function fetchFoodSuggestions(input: {
+  tripId: string;
+  destination: string;
+  locale: Locale;
+  base?: GeoPoint | null;
+  refresh?: boolean;
+}): Promise<FoodSuggestData> {
+  const { tripId, destination, locale, refresh } = input;
+  const base = input.base ?? null;
+  const matchKey = `${destination.toLocaleLowerCase('it-IT')}|${locale}|${placeKey(base)}`;
+  const storageKey = `bussola.suggestions.v2.food.${tripId}`;
+  const cached = await readSuggestionCache<FoodSuggestData>(storageKey);
+  const cacheValid = Boolean(cached && cached.key === matchKey);
+  if (!refresh && cacheValid && cached && isFresh(cached.data)) return cached.data;
+  try {
+    const data = await requestJson<FoodSuggestData>(
+      '/api/suggest/food',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          destination,
+          locale,
+          ...(base ? { base: { lat: base.lat, lng: base.lng } } : {}),
+          refresh: refresh === true,
+        }),
+      },
+      locale,
+      60000,
+    );
+    await writeSuggestionCache(storageKey, matchKey, data);
+    return data;
+  } catch (error) {
+    // Offline o server non raggiungibile: usiamo l'ultima cache disponibile per questo viaggio.
+    if (cacheValid && cached) return cached.data;
+    throw error;
+  }
+}
+
+export async function fetchStaysSuggestions(input: {
+  tripId: string;
+  destination: string;
+  locale: Locale;
+  refresh?: boolean;
+}): Promise<StaysSuggestData> {
+  const { tripId, destination, locale, refresh } = input;
+  const matchKey = `${destination.toLocaleLowerCase('it-IT')}|${locale}`;
+  const storageKey = `bussola.suggestions.v2.stays.${tripId}`;
+  const cached = await readSuggestionCache<StaysSuggestData>(storageKey);
+  const cacheValid = Boolean(cached && cached.key === matchKey);
+  if (!refresh && cacheValid && cached && isFresh(cached.data)) return cached.data;
+  try {
+    const data = await requestJson<StaysSuggestData>(
+      '/api/suggest/stays',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ destination, locale, refresh: refresh === true }),
+      },
+      locale,
+      60000,
+    );
+    await writeSuggestionCache(storageKey, matchKey, data);
+    return data;
+  } catch (error) {
+    if (cacheValid && cached) return cached.data;
+    throw error;
+  }
+}
+
+// --- Import prenotazioni ---
+
+export interface BookingImportResult {
+  title: string;
+  fields: Record<string, string>;
+  source: 'ai' | 'heuristic';
+  textPreview: string;
+}
+
+export async function importBooking(
+  input: { pdfBase64?: string; text?: string; url?: string; filename?: string },
+  locale: Locale,
+): Promise<BookingImportResult> {
+  return requestJson<BookingImportResult>(
+    '/api/import/booking',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...input, locale }),
+    },
+    locale,
+    60000,
+  );
+}

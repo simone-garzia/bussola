@@ -6,11 +6,12 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env --import tsx src/main.ts",
     "dev": "node --env-file-if-exists=.env --watch --import tsx src/main.ts",
-    "test": "node --import tsx --test src/demo.test.ts src/ai.test.ts src/http.test.ts",
+    "test": "node --import tsx --test src/demo.test.ts src/ai.test.ts src/http.test.ts src/features.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@bussola/core": "*"
+    "@bussola/core": "*",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

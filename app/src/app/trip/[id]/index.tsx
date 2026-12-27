@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
   coverColor,
+  findTripBase,
   formatDateRange,
   getTemplate,
   getTripStatusInfo,
@@ -29,7 +30,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, IconButton } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { ItemCard } from '@/components/ItemCard';
+import { PackingSuggestions } from '@/components/PackingSuggestions';
 import { ProgressBar } from '@/components/ProgressBar';
+import { FoodSuggestionsCard, StaysSuggestionsCard } from '@/components/Suggestions';
 import { useI18n } from '@/lib/i18n';
 import { useTrips } from '@/lib/store';
 import { colors, fonts, layout, radius, shadow, type } from '@/lib/theme';
@@ -97,6 +100,7 @@ function TripDetail({ trip, activeId, setActiveId, scrollRef, insetsTop, insetsB
   const activeSection = trip.sections.find((s) => s.id === activeId) ?? trip.sections[0] ?? null;
   const template = activeSection ? getTemplate(activeSection.type, locale) : null;
   const activeTitle = activeSection ? sectionDisplayTitle(activeSection, locale) : '';
+  const base = findTripBase(trip);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -138,6 +142,15 @@ function TripDetail({ trip, activeId, setActiveId, scrollRef, insetsTop, insetsB
                 testID="trip-back"
               />
               <View style={styles.headerActions}>
+                <IconButton
+                  icon="map-outline"
+                  onPress={() => router.push({ pathname: '/trip/[id]/map', params: { id: trip.id } })}
+                  accessibilityLabel={t('trip.mapAria')}
+                  color={colors.white}
+                  backgroundColor="rgba(255,255,255,0.16)"
+                  borderColor="rgba(255,255,255,0.12)"
+                  testID="trip-map-top"
+                />
                 <IconButton
                   icon="options-outline"
                   onPress={openSections}
@@ -243,6 +256,31 @@ function TripDetail({ trip, activeId, setActiveId, scrollRef, insetsTop, insetsB
 
               {activeSection.type === 'inventory' ? <ChecklistProgress section={activeSection} /> : null}
 
+              {activeSection.type === 'tickets' ? (
+                <Pressable
+                  onPress={() =>
+                    router.push({ pathname: '/trip/[id]/import', params: { id: trip.id, sectionId: activeSection.id } })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={t('trip.importTicket')}
+                  testID="open-import"
+                  style={({ pressed }) => [styles.importCard, pressed && { opacity: 0.85 }]}
+                >
+                  <View style={styles.importIcon}>
+                    <Ionicons name="cloud-upload-outline" size={20} color={colors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.importTitle}>{t('trip.importTicket')}</Text>
+                    <Text style={styles.importText}>{t('trip.importTicketHint')}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
+              ) : null}
+
+              {activeSection.type === 'food' ? <FoodSuggestionsCard trip={trip} section={activeSection} base={base} /> : null}
+              {activeSection.type === 'lodging' ? <StaysSuggestionsCard trip={trip} section={activeSection} base={base} /> : null}
+              {activeSection.type === 'inventory' ? <PackingSuggestions trip={trip} section={activeSection} /> : null}
+
               {activeSection.items.length === 0 ? (
                 <SectionEmpty section={activeSection} onAdd={openNewItem} onAskAi={openAssistant} />
               ) : (
@@ -252,6 +290,7 @@ function TripDetail({ trip, activeId, setActiveId, scrollRef, insetsTop, insetsB
                       key={item.id}
                       item={item}
                       section={activeSection}
+                      base={base}
                       onPress={() => openEditItem(activeSection.id, item.id)}
                       onToggle={
                         activeSection.type === 'inventory'
@@ -434,6 +473,26 @@ const styles = StyleSheet.create({
     padding: 15,
     gap: 9,
   },
+  importCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 13,
+  },
+  importIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  importTitle: { fontFamily: fonts.semibold, fontSize: 14.5, color: colors.ink },
+  importText: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 17.5, color: colors.inkSoft, marginTop: 1 },
   progressTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   progressTitle: { fontFamily: fonts.semibold, fontSize: 14.5, color: colors.ink },
   progressPct: { fontFamily: fonts.displayBold, fontSize: 19, color: colors.teal },

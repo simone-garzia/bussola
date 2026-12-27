@@ -73,10 +73,39 @@ Organizzare un viaggio significa tenere insieme cose diverse: un volo con il suo
 | 🏨 **Pernottamenti** | Hotel, B&B, appartamenti | Indirizzo, check-in, check-out, codice, costo, telefono, link prenotazione |
 | 🚆 **Spostamenti** | Treni, bus, metro, transfer | Tipo, operatore, da, a, data, ora, biglietto/conferma, costo, link |
 | 🍝 **Cibo** | Cosa mangiare di tipico e dove | Tipo (piatto tipico, locale, street food…), dove, zona, prezzo indicativo, consiglio |
-| 🎟️ **Biglietti** | Musei, attrazioni, eventi | Luogo, data, ora, tipo di biglietto, costo, codice, link |
-| 🎒 **Inventario** | La valigia | Categoria, quantità + checklist con avanzamento |
+| 🎟️ **Prenotazioni e visite** | Visite guidate, musei, eventi e prenotazioni | Luogo/attrazione, tipo, indirizzo, data, ora, costo, codice, link + **promemoria** e **mappa** |
+| 🎒 **Inventario** | La valigia | Categoria, quantità + checklist con avanzamento + **lista predefinita** |
 | 📝 **Note** | Appunti e promemoria | Titolo + testo libero |
 | 📌 **Personalizzata** | Qualsiasi altra esigenza | Titolo, testo, allegati, emoji a scelta |
+
+> La vecchia sezione «Biglietti» è diventata **«Prenotazioni e visite»** (in inglese «Bookings & visits»): i dati esistenti vengono migrati automaticamente, le rinomine personalizzate restano.
+
+### Luoghi, mappe e distanze
+
+- Ogni elemento (tranne inventario e note) può avere un **luogo geolocalizzato**: si cerca l'indirizzo o il nome (OpenStreetMap/Nominatim) e l'app salva coordinate e etichetta.
+- **Distanza subito visibile**: sulle card compare «~ 1,8 km · 22 min a piedi» dalla base del viaggio (il primo alloggio geolocalizzato, altrimenti il primo elemento con luogo) e un promemoria per le prenotazioni.
+- Nella scheda elemento: **anteprima mappa** (Leaflet + OpenStreetMap), distanza dalla base e pulsanti **Indicazioni** verso Google Maps (a piedi / in auto / mezzi pubblici) più «Apri in Google Maps».
+- **Mappa del viaggio** (icona mappa nell'header): tutti i luoghi del viaggio su una mappa interattiva, con elenco, distanze dalla base e indicazioni.
+- I link a Google Maps e Apple Maps sono URL universali gratuiti: nessuna API key, nessun billing.
+
+### Prenotazioni e visite: import biglietti e promemoria
+
+- **Importa biglietto** (dalla tab Prenotazioni e visite): da **PDF**, **link** pubblico o **testo** incollato. Il server estrae il testo (pdfjs-dist), l'AI (se configurata) compila i campi, altrimenti lo fa un parser deterministico (date, orari, codici, link, indirizzo). L'utente controlla e salva; il PDF resta allegato in locale.
+- **Promemoria locali** (expo-notifications, nessun server): default *1 giorno prima*, con preset (1 settimana, 2 giorni, 1 giorno, 3 ore, 1 ora) o intervallo **personalizzato** (minuti/ore/giorni). Le notifiche vengono riprogrammate a ogni modifica; su web il promemoria resta salvato ma non invia avvisi.
+
+### Suggerimenti automatici con filtri (Cibo e Pernottamenti)
+
+- Nelle tab **Cibo** e **Pernottamenti** c'è una scheda «Cosa mangiare» / «Dove dormire» con una **preselezione di proposte** da aggiungere con un tocco (oppure ignorare e aggiungere elementi personalizzati con il pulsante in basso).
+- **Cibo**: piatti tipici (AI se configurata, altrimenti Wikivoyage) + locali reali da OpenStreetMap (Overpass) attorno all'hotel o al centro, con tipo, cucina, indirizzo, fascia di prezzo stimata, distanza dal centro e dall'hotel, link a Google Maps e alle recensioni.
+- **Pernottamenti**: zone consigliate (AI o Wikivoyage) + strutture reali da OpenStreetMap (hotel, B&B, ostelli, appartamenti…) con stelle OSM quando presenti, fascia di prezzo stimata e distanze.
+- **Filtri** in entrambe le schede: **costo** (€ / €€ / €€€), **distanza dal centro**, **distanza dall'hotel**, **con valutazioni**; contatore dei risultati e «Azzera filtri».
+- **Aggiornamento**: ogni risposta ha data e fonte; cache server (7 giorni per i testi, 24 ore per i POI) e cache locale nell'app (funziona anche offline con l'ultimo dato). Il pulsante **Aggiorna** forza dati freschi.
+- Onestà dei dati: prezzi e valutazioni sono **stime** o dati della fonte (stelle OSM); le recensioni complete si aprono su Google Maps. Nessuna API a pagamento.
+
+### Lista valigia predefinita
+
+- Nella tab **Inventario**: «Lista predefinita» con ~70 voci localizzate IT/EN (Documenti, Soldi, Elettronica, Abbigliamento, Igiene, Salute, Bagaglio, Varie), filtrate per **categoria** e suggerite in base a **durata del viaggio, stagione e destinazione** (mare, montagna…).
+- Aggiunta con un tocco o «Aggiungi tutti»: le voci già presenti non vengono riproposte; quantità suggerita per mutande/calze/magliette (giorni di viaggio, max 7). Gli elementi personalizzati restano sempre possibili.
 
 ### Allegati
 
@@ -97,7 +126,7 @@ Organizzare un viaggio significa tenere insieme cose diverse: un volo con il suo
 
 - Selettore in **Impostazioni → Lingua dell'interfaccia**: il cambio è immediato in tutta l'app e resta salvato sul dispositivo.
 - Vengono tradotte tutte le stringhe dell'app, i titoli/descrizioni/campi delle sezioni standard, i nomi dei colori, le date e gli stati del viaggio.
-- Le sezioni standard non rinominate seguono la lingua (**Voli → Flights, Pernottamenti → Stays, Spostamenti → Transport, Cibo → Food, Biglietti → Tickets, Inventario → Packing list, Note → Notes, Sezione personalizzata → Custom section**); le sezioni rinominate, quelle personalizzate e i contenuti scritti dall'utente restano come sono.
+- Le sezioni standard non rinominate seguono la lingua (**Voli → Flights, Pernottamenti → Stays, Spostamenti → Transport, Cibo → Food, Prenotazioni e visite → Bookings & visits, Inventario → Packing list, Note → Notes, Sezione personalizzata → Custom section**); le sezioni rinominate, quelle personalizzate e i contenuti scritti dall'utente restano come sono.
 - L'assistente (demo e AI) risponde nella lingua dell'interfaccia; la modalità demo capisce anche i comandi inglesi (“Add adapter and sunglasses to my packing list”, “Mark the power bank as packed”, “What's missing?”, “Create a gifts section”).
 - Il viaggio di esempio viene creato nella lingua attiva al momento del caricamento (“Parigi in 5 giorni” / “Paris in 5 days”).
 - Dettagli tecnici ed estensione ad altre lingue: `docs/I18N.md`.
@@ -106,7 +135,7 @@ Organizzare un viaggio significa tenere insieme cose diverse: un volo con il suo
 
 - Salvataggio automatico a ogni modifica; ricaricamento completo alla riapertura.
 - **Backup completo** in un file JSON: viaggi, sezioni, elementi, link e file allegati in base64. Export con download (web) o menu di condivisione (telefono), import con conferma e sostituzione dei dati attuali.
-- **Viaggio di esempio** "Parigi in 5 giorni" precaricabile con un tocco (voli, hotel, spostamenti, cibo, biglietti, valigia da 10 elementi, note e allegati di esempio).
+- **Viaggio di esempio** "Parigi in 5 giorni" precaricabile con un tocco (voli, hotel, spostamenti, cibo, prenotazioni geolocalizzate con promemoria, valigia da 10 elementi, note e allegati di esempio).
 - **Cancellazione totale** dei dati locali con conferma.
 
 ### Impostazioni
@@ -181,23 +210,25 @@ bussola/
 │       │   ├── settings.tsx     # Server AI, backup, esempio, reset
 │       │   └── trip/
 │       │       ├── new.tsx
-│       │       └── [id]/        # index (dettaglio) · edit · item · sections · assistant
-│       ├── components/          # UI riutilizzabile (Button, Field, Chip, DateField, ItemCard…)
+│       │       └── [id]/        # index (dettaglio) · edit · item · sections · assistant · map · import
+│       ├── components/          # UI riutilizzabile (Button, Field, Chip, DateField, ItemCard, MapView, PlaceField, Suggestions, PackingSuggestions…)
 │       └── lib/
-│           ├── store.tsx        # Stato viaggi, persistenza, azioni
+│           ├── store.tsx        # Stato viaggi, persistenza, azioni, sync promemoria
 │           ├── i18n.tsx         # I18nProvider, useI18n, translate, persistenza lingua
 │           ├── translations.ts  # Catalogo stringhe IT/EN (tipo TranslationKey)
 │           ├── attachments.ts   # File: filesystem nativo / IndexedDB web
 │           ├── backup.ts        # Export/import JSON con allegati
 │           ├── ai.ts            # Client del server AI (invia anche locale)
+│           ├── geo.ts           # Client luoghi, percorsi, suggerimenti, import (con cache locale)
+│           ├── notifications.ts # Promemoria locali (expo-notifications)
 │           ├── settings.ts      # Preferenze e cronologia chat
 │           ├── confirm.ts       # Conferme/dialoghi multipiattaforma
 │           └── theme.ts         # Colori, tipografia, spaziature, ombre
 ├── packages/core/               # @bussola/core — logica condivisa e testata
-│   └── src/                     # types · locale · templates · dates · trips · operations · sanitize · demo
-├── server/                      # @bussola/server — proxy AI Node.js
+│   └── src/                     # types · locale · templates · dates · trips · operations · sanitize · geo · reminders · packing · demo
+├── server/                      # @bussola/server — proxy AI e servizi gratuiti (Node.js)
 │   ├── .env.example
-│   └── src/                     # main · http · chat · ai (tool/prompt) · demo IT/EN · config + test
+│   └── src/                     # main · http · chat · ai · demo · geo · suggest · import · pdf · llm · cache · config + test
 ├── scripts/                     # mock provider, server anteprima web, postbuild, icone, PDF esempio
 ├── samples/                     # biglietto-esempio.pdf per provare gli allegati
 ├── builds/                      # APK scaricati da EAS (ignorata da git)
@@ -261,7 +292,7 @@ Il server ascolta su `0.0.0.0:8787`: al primo avvio Windows o macOS potrebbero c
 | `npm run build:web` | Genera la build web statica in `app/dist` |
 | `npm run preview` | Serve `app/dist` su http://localhost:8080 |
 | `npm run mock-ai` | Avvia un finto provider OpenAI (porta 9797) per testare la modalità AI senza chiave |
-| `npm test` | Test automatici di core e server (56 test) |
+| `npm test` | Test automatici di core e server (74 test) |
 | `npm run typecheck` | Controllo TypeScript di core, server e app |
 | `npm run lint` | ESLint dell'app (config Expo) |
 | `node scripts/generate-icons.mjs` | Rigenera le icone PNG da SVG (richiede `sharp`, già devDependency) |
@@ -361,6 +392,24 @@ In Impostazioni lascia l'indirizzo predefinito `http://localhost:8787` e tocca *
 - Il server **non ha autenticazione**: pensalo per uso locale/LAN. Se lo esponi su Internet, mettilo dietro un reverse proxy con HTTPS e autenticazione, limita `CORS_ORIGIN` al tuo dominio e aggiungi rate limiting.
 - L'app invia al server solo messaggi e dati del viaggio; gli URI dei file locali vengono sostituiti con un segnaposto.
 
+### 6.7 Servizi geografici e suggerimenti (gratuiti, senza chiave)
+
+Oltre alla chat, il server espone endpoint gratuiti che non richiedono alcuna chiave API:
+
+| Endpoint | Cosa fa | Fonte |
+| --- | --- | --- |
+| `GET /api/geo/search?q=&lang=` | ricerca luoghi/indirizzi | Nominatim (OpenStreetMap) |
+| `GET /api/geo/route?from=lat,lng&to=lat,lng&mode=` | distanza e durata (`walking`/`driving`/`cycling`; `transit` = stima) | FOSSGIS/OSRM + fallback locale |
+| `POST /api/suggest/food` | piatti tipici + locali vicini | AI (se configurata) → Wikivoyage; locali da Overpass/OSM |
+| `POST /api/suggest/stays` | zone consigliate + strutture in zona | AI → Wikivoyage; strutture da Overpass/OSM (stelle OSM) |
+| `POST /api/import/booking` | estrazione campi da PDF/link/testo | pdfjs-dist + AI (se configurata) → euristiche |
+
+- Tutte le risposte sono in cache su disco in `server/.data/cache` (ignorata da git): 30 giorni per la geocodifica, 7 giorni per percorsi e suggerimenti, 24 ore per i POI OpenStreetMap. `refresh: true` (pulsante «Aggiorna») forza dati freschi. Anche l'app tiene una cache locale degli ultimi suggerimenti per viaggio.
+- **Policy d'uso**: Nominatim e Overpass sono servizi pubblici con limiti di fair use; il server invia uno `User-Agent` dedicato (`GEO_USER_AGENT`), limita le chiamate a Nominatim (1 req/s) e mette tutto in cache. Per un uso pubblico su larga scala conviene self-hostare i servizi o usare provider free tier dedicati.
+- **Personalizzazione**: `NOMINATIM_URL`, `ROUTING_URL`, `OVERPASS_URL`, `WIKIVOYAGE_URL_IT`, `WIKIVOYAGE_URL_EN`, `GEO_USER_AGENT`, `GEO_CACHE_DIR` (vedi `server/.env.example`).
+- **Prezzi e valutazioni**: nessun listino o recensione gratuita e senza chiave è disponibile; la fascia di prezzo è una stima (da categoria OSM o AI) e le «valutazioni» sono le stelle OSM quando presenti. Le recensioni complete si aprono su Google Maps con un link.
+- **Import prenotazione**: il PDF viene inviato al server Bussola (max 10 MB in base64) e resta allegato solo in locale; i link vengono scaricati solo se pubblici (niente localhost/reti private). Senza AI l'estrazione è euristica (data, ora, codice, link, indirizzo).
+
 ---
 
 ## 7. Dati, allegati, backup e privacy
@@ -439,7 +488,7 @@ Attachment {
 ## 8. Test e verifiche
 
 ```bash
-npm test            # 23 test @bussola/core + 33 test @bussola/server = 56 test
+npm test            # 31 test @bussola/core + 43 test @bussola/server = 74 test
 npm run typecheck   # core + server + app, TypeScript strict
 npm run lint        # ESLint (app)
 npm run build:web   # export web di produzione
@@ -447,8 +496,8 @@ npm run build:web   # export web di produzione
 
 Cosa coprono i test automatici:
 
-- **`@bussola/core`** (23): parsing e formattazione date italiane e inglesi, intervalli, stati del viaggio in IT/EN, durata; operazioni (aggiunta, modifica con merge e rimozione campi, eliminazione, sezioni, `updateTrip` con correzione date, operazioni non valide saltate, nessuna mutazione dell'originale, etichette IT/EN); parsing difensivo di operazioni e link; titoli delle sezioni standard localizzati vs rinomine personalizzate, migrazione dei dati legacy (`titleIsCustom`), template EN; viaggio demo IT/EN; `sanitizeTrip` su dati sporchi; ordinamento e ricerca IT/EN.
-- **`@bussola/server`** (33): parser demo italiano (tutti i comandi, accenti, sezioni mancanti, errori) e inglese (riepilogo, checklist, spunta, sezioni, note, fallback, viaggio italiano risposto in inglese); ciclo AI con provider finto (tool call → risultato → risposta finale, più giri, recupero da errori del modello, limite di giri, timeout, errori 401/429/500, richiesta non valida, cronologia limitata, prompt e titoli localizzati in inglese, `add_section` con titolo inglese normalizzato, errori provider IT/EN); HTTP (health, CORS/preflight, chat demo e AI, JSON non valido, corpo troppo grande, 404, mappatura errori provider senza fuga di segreti).
+- **`@bussola/core`** (31): parsing e formattazione date italiane e inglesi, intervalli, stati del viaggio in IT/EN, durata; operazioni (aggiunta, modifica con merge e rimozione campi, eliminazione, sezioni, `updateTrip` con correzione date, operazioni non valide saltate, nessuna mutazione dell'originale, etichette IT/EN); parsing difensivo di operazioni e link; titoli delle sezioni standard localizzati vs rinomine personalizzate, migrazione dei dati legacy (`titleIsCustom`), template EN; viaggio demo IT/EN; `sanitizeTrip` su dati sporchi; ordinamento e ricerca IT/EN; **geo** (distanza in linea d'aria, stime, formattazione, URL Google/Apple Maps, base del viaggio); **promemoria** (calcolo data/ora, offset, etichette); **lista valigia** (catalogo, stagione, durata, mare/montagna, IT/EN); **migrazione «Biglietti» → «Prenotazioni e visite»**; sanitize/operations di `geo`, `reminder`, `catalogId`.
+- **`@bussola/server`** (43): parser demo italiano e inglese; ciclo AI con provider finto; HTTP; **geo** (ricerca Nominatim con cache e validazione, routing OSRM con cache/fallback/stima, mezzi pubblici); **suggerimenti** (Wikivoyage elenchi/prosa/template, Overpass ordinato per distanza, fallback AI→Wikivoyage, cache e refresh, `priceLevel`/stelle OSM); **import prenotazione** (euristiche data/ora/codice/link, PDF con testo, PDF scansionato, link pubblico/privato, estrazione AI); endpoint HTTP integrati.
 
 Verifica manuale end-to-end eseguita sulla build web (Chromium):
 
@@ -459,13 +508,25 @@ Verifica manuale end-to-end eseguita sulla build web (Chromium):
 - gestione sezioni: rinomina, creazione personalizzata con emoji, riordino, eliminazione;
 - assistente in modalità demo (aggiunta elementi, operazioni mostrate in chat e applicate al viaggio);
 - modalità AI con il provider finto (`npm run mock-ai`): stato "AI connessa · mock-gpt", tool call multipli, sezione e elemento creati, valigia aggiornata, markdown renderizzato;
-- **interfaccia in inglese** (Chrome headless, 1000×850): cambio lingua da Impostazioni → card “Interface language”, banner e testi aggiornati subito, home vuota in inglese, viaggio demo “Paris in 5 days” con date (“16 Jan 2027”), stato (“In 21 days”), tab (“Flights”, “Stays”, “Transport”, “Food”, “Tickets”, “Packing list”, “Notes”, “Manage”), campi e note in inglese; suggerimento “Add adapter and sunglasses to my packing list” nell’assistente demo → risposta e operazioni in inglese, inventario “2 of 12 packed” con “Adapter” e “Sunglasses”; persistenza di lingua e dati dopo reload; nessun errore in console.
+- **interfaccia in inglese** (Chrome headless, 1000×850): cambio lingua da Impostazioni, home, viaggio demo, tab, campi e note in inglese, assistente demo EN, persistenza di lingua e dati dopo reload; nessun errore in console;
+- **Sessione 4 — nuove funzioni (Chrome headless via CDP, server reale su localhost:8787 in modalità demo)**:
+  - tab **Prenotazioni e visite**: card con chip distanza dalla base («~ 3,5 km · 46 min a piedi») e promemoria («1 giorno prima»), pulsante «Importa biglietto»; scheda Museo del Louvre con «Promemoria» (preset selezionato) e «Luogo e mappa» (mappa Leaflet, «Indicazioni» a piedi/auto/mezzi, «Apri in Google Maps»);
+  - **Mappa del viaggio**: 7 luoghi (base + elementi geolocalizzati) su mappa interattiva, elenco con distanze e indicazioni;
+  - **Cibo**: apertura «Cosa mangiare» → 3 piatti da Wikivoyage (prosa) + 12 locali OSM reali attorno all'hotel, con tipo, fascia di prezzo, distanza dal centro e dall'hotel, link Mappa/Recensioni; filtri costo (€ → 3 risultati), distanza dal centro (≤500 m → 0 perché i locali sono attorno all'hotel), distanza dall'hotel (≤1 km → 12), con valutazioni (0 + messaggio «Nessuna proposta»), azzeramento; aggiunta di un piatto e di un locale → elementi salvati (il locale con coordinate);
+  - **Pernottamenti**: apertura «Dove dormire» → 12 strutture OSM (es. Hôtel Victoria Châtelet, 3 stelle OSM, €€, 500 m dal centro / 3,0 km dall'hotel), messaggio «Nessuna zona consigliata» per Parigi senza AI; filtro costo € → 0 risultati; aggiunta struttura → elemento con coordinate e note stelle/fascia;
+  - **Inventario**: «Lista predefinita» con 51 suggerimenti invernali per Parigi (categorie, «Aggiungi tutti»), filtro categoria Documenti, aggiunta singola (Passaporto o carta d'identità, catalogId passport) e «Aggiungi tutti» → 61 elementi totali, messaggio di completamento;
+  - **Import biglietto da testo**: testo con data/ora/indirizzo/codice/link → form precompilato (14 febbraio 2027, 10:30, CASTELLO-77, Piazza Castello, Milano), salvataggio con promemoria 1440 min e allegato;
+  - **Modifica prenotazione**: ricerca luogo «Castello Sforzesco Milano» → risultato Nominatim selezionato, mappa e indicazioni, promemoria cambiato a «3 ore prima» → salvato con `geo` (45.4703, 9.1781) e `reminder.minutesBefore = 180`;
+  - **Inglese**: tab «Bookings & visits», scheda «What to eat», filtri COST/FROM CENTRE/FROM HOTEL/REVIEWS, chip «1 day before»/«3 hours before» e distanze «on foot»; **0 errori console**;
+  - import PDF reale con `samples/biglietto-esempio.pdf` via API → data 2027-01-16 e titolo dal nome file (euristica senza AI).
 
 **Non verificato in questo ambiente:**
 
 - **iOS**: nessuna build iOS prodotta né provata su dispositivo (serve un account Apple Developer Program attivo e accesso interattivo all'Apple ID; su Windows non è possibile compilare localmente).
 - **Android su dispositivo fisico**: le build EAS `development` e `preview` sono state prodotte e scaricate (APK validi, vedi §9) ma non installate/provate su un telefono o emulatore reale in questo ambiente (niente adb/emulatore). La verifica funzionale resta quella sulla build web.
-- **Provider AI reale**: nessuna chiamata con chiave vera; il flusso è coperto dai test con provider finto e dalla modalità demo.
+- **Notifiche locali su dispositivo**: pianificazione e permessi (expo-notifications) sono implementati e compilati nella nuova build, ma non c'è stato modo di osservare la consegna di una notifica su un telefono/emulatore reale; sul web le notifiche locali non sono supportate (il promemoria resta salvato).
+- **AI reale** (provider con chiave): nessuna chiamata con chiave vera; i percorsi AI di suggerimenti e import sono coperti dai test con provider finto; la verifica E2E ha usato i fallback gratuiti (Wikivoyage, Overpass, euristiche).
+- **PDF scansionati** (solo immagini): l'import automatico richiede testo selezionabile; per le scansioni si allega il PDF e si compila a mano (OCR non incluso).
 
 ---
 
@@ -532,18 +593,23 @@ Note operative:
 - Tema solo chiaro; interfaccia in italiano e inglese (contenuti utente e chat non tradotti).
 - Web: i dati dipendono da localStorage/IndexedDB del browser; la dimensione degli allegati è limitata a 20 MB per file.
 - **Distribuzione mobile**: l'APK `preview` Android è fuori dal Play Store (sideload) e senza aggiornamenti OTA; iOS richiede Apple Developer Program; nessuna build è ancora stata provata su un dispositivo fisico.
+- **Filtri e dati disponibili**: il filtro costo usa la fascia stimata; «Con valutazioni» mostra solo elementi con stelle OSM (strutture) o valutazioni AI, quindi per i ristoranti OSM può dare 0 risultati. Non ci sono recensioni testuali né prezzi reali in tempo reale.
+- **Suggerimenti senza AI**: dipendono da Wikivoyage e OpenStreetMap. Per destinazioni con pagine-divisione (es. Parigi su Wikivoyage IT) le «zone consigliate» possono mancare; i piatti ricavati da sezioni in prosa hanno titoli derivati dal testo. Con una chiave AI i testi sono più curati.
+- **Notifiche locali**: solo su iOS/Android (sul web il promemoria è salvato ma non invia avvisi); usano data/ora e fuso del dispositivo. Non sono ancora state osservate su un telefono reale.
+- **Server necessario per le funzioni online**: ricerca luoghi, percorsi, suggerimenti e import richiedono il server Bussola raggiungibile; offline restano i dati già in cache e i link Google Maps. La mappa Leaflet richiede internet per le tile OpenStreetMap.
 
 ### Prossimi passi suggeriti (in ordine di valore)
 
 1. **Sincronizzazione cloud opzionale** (es. Supabase/Postgres + Storage) con conflitti risolti per `updatedAt`, lasciando il local-first come modalità offline.
-2. **Import intelligente dei documenti**: caricare PDF/email di conferma e far estrarre all'AI volo, hotel, date e codici proponendo l'elemento da creare; OCR delle foto.
-3. **Promemoria e notifiche locali**: check-in online, partenza volo, check-out hotel, "manca una settimana", checklist.
-4. **Campi personalizzati anche nelle sezioni standard** e template di viaggio salvabili/riutilizzabili.
-5. **Riordino elementi con drag & drop**, vista cronologica/calendario del viaggio, mappa con i luoghi.
-6. **Condivisione di un viaggio** (export leggibile/PDF o link condiviso) per gruppi.
-7. **Tema scuro, altre lingue oltre a italiano e inglese**, accessibilità avanzata (ruoli/etichette già presenti, da rifinire).
-8. **Test end-to-end** (Maestro o Detox) e pipeline CI con typecheck, lint, test, build web.
-9. **Autenticazione e quota sul server AI** prima di una distribuzione pubblica.
+2. **Import intelligente dei documenti**: OCR per PDF scansionati/foto, inoltro email (stile TripIt) e riconoscimento di voli/treni/hotel in automatico verso le tab giuste.
+3. **Promemoria estesi**: anche per partenza voli, check-in online, check-out e valigia; azioni dalla notifica.
+4. **Vista «durante il viaggio»**: timeline giorno per giorno con orari e distanze, schermata «Oggi» con il prossimo evento e budget/spese di viaggio (con divisione, stile Wanderlog).
+5. **Percorsi multi-tappa sulla mappa** (polilinea reale da OSRM, ottimizzazione ordine tappe) ed esportazione calendario `.ics`.
+6. **Campi personalizzati anche nelle sezioni standard** e template di viaggio salvabili/riutilizzabili.
+7. **Condivisione di un viaggio** (export leggibile/PDF o link condiviso) per gruppi e collaborazione.
+8. **Tema scuro, altre lingue oltre a italiano e inglese**, accessibilità avanzata (ruoli/etichette già presenti, da rifinire).
+9. **Test end-to-end** (Maestro o Detox) e pipeline CI con typecheck, lint, test, build web.
+10. **Autenticazione e quota sul server AI** prima di una distribuzione pubblica.
 
 ---
 

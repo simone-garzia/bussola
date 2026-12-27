@@ -1,17 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
   SECTION_TEMPLATES,
+  estimateRoute,
   fieldDef,
   fieldLabel,
   formatDateIt,
+  formatReminderOffset,
+  formatRouteEstimate,
+  googleMapsDirectionsUrl,
+  googleMapsPlaceUrl,
   isValidISODate,
   type Attachment,
+  type GeoPoint,
   type Item,
   type Locale,
   type Section,
 } from '@bussola/core';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { openAttachment } from '@/lib/attachments';
 import { notify } from '@/lib/confirm';
@@ -31,6 +37,8 @@ interface ItemCardProps {
   section: Section;
   onPress: () => void;
   onToggle?: () => void;
+  /** Base del viaggio (primo alloggio geolocalizzato) per mostrare la distanza. */
+  base?: GeoPoint | null;
 }
 
 export function attachmentIcon(att: Attachment): IoniconName {
@@ -74,7 +82,7 @@ function AttachmentsRow({ attachments, indent = 0 }: { attachments: Attachment[]
   );
 }
 
-export function ItemCard({ item, section, onPress, onToggle }: ItemCardProps) {
+export function ItemCard({ item, section, onPress, onToggle, base }: ItemCardProps) {
   const { locale, t } = useI18n();
   const template = SECTION_TEMPLATES[section.type];
   const checklist = section.type === 'inventory';
@@ -127,6 +135,7 @@ export function ItemCard({ item, section, onPress, onToggle }: ItemCardProps) {
   }
 
   const entries = Object.entries(item.fields).filter(([, value]) => value.trim().length > 0);
+  const walkFromBase = item.geo && base ? estimateRoute(base, item.geo, 'walking') : null;
 
   return (
     <Pressable
@@ -143,6 +152,46 @@ export function ItemCard({ item, section, onPress, onToggle }: ItemCardProps) {
         <Text style={styles.title}>{item.title}</Text>
         <Ionicons name="chevron-forward" size={17} color={colors.muted} />
       </View>
+
+      {item.geo || item.reminder ? (
+        <View style={styles.metaChips}>
+          {item.geo && base && walkFromBase ? (
+            <Pressable
+              onPress={(event) => {
+                event.stopPropagation?.();
+                if (item.geo) void Linking.openURL(googleMapsDirectionsUrl(base, item.geo, 'walking')).catch(() => undefined);
+              }}
+              accessibilityRole="link"
+              accessibilityLabel={t('item.directionsAria', { title: item.title })}
+              testID={`directions-${item.id}`}
+              style={({ pressed }) => [styles.metaChip, pressed && { opacity: 0.7 }]}
+            >
+              <Ionicons name="navigate-outline" size={14} color={colors.teal} />
+              <Text style={styles.metaChipText}>{formatRouteEstimate(walkFromBase, 'walking', locale)}</Text>
+            </Pressable>
+          ) : null}
+          {item.geo && !base ? (
+            <Pressable
+              onPress={(event) => {
+                event.stopPropagation?.();
+                if (item.geo) void Linking.openURL(googleMapsPlaceUrl(item.geo, item.geo.label)).catch(() => undefined);
+              }}
+              accessibilityRole="link"
+              accessibilityLabel={t('item.openPlaceAria', { title: item.title })}
+              style={({ pressed }) => [styles.metaChip, pressed && { opacity: 0.7 }]}
+            >
+              <Ionicons name="location-outline" size={14} color={colors.teal} />
+              <Text style={styles.metaChipText}>{t('item.openPlace')}</Text>
+            </Pressable>
+          ) : null}
+          {item.reminder ? (
+            <View style={styles.metaChip}>
+              <Ionicons name="notifications-outline" size={14} color={colors.gold} />
+              <Text style={styles.metaChipText}>{formatReminderOffset(item.reminder.minutesBefore, locale)}</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       {entries.length ? (
         <View style={styles.fields}>
@@ -191,6 +240,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconEmoji: { fontSize: 18, lineHeight: 24 },
+  metaChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 11 },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 30,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
+    maxWidth: '100%',
+  },
+  metaChipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.inkSoft, flexShrink: 1 },
   title: {
     flex: 1,
     fontFamily: fonts.semibold,

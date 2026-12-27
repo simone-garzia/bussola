@@ -1,7 +1,7 @@
 import { isValidISODate } from './dates';
 import { newId } from './ids';
 import type { Locale } from './locale';
-import { isRecord, isSectionType, sanitizeAttachments, sanitizeFields } from './sanitize';
+import { isRecord, isSectionType, sanitizeAttachments, sanitizeFields, sanitizeGeo, sanitizeReminder } from './sanitize';
 import {
   COVER_COLORS,
   SECTION_TEMPLATES,
@@ -96,6 +96,9 @@ export function parseOperation(raw: unknown): Operation | null {
       const it = raw.item;
       const title = typeof it.title === 'string' ? it.title.trim().slice(0, 160) : '';
       if (!title) return null;
+      const geo = sanitizeGeo(it.geo);
+      const reminder = sanitizeReminder(it.reminder);
+      const catalogId = typeof it.catalogId === 'string' ? it.catalogId.trim().slice(0, 80) : '';
       return {
         op: 'addItem',
         sectionId,
@@ -106,6 +109,9 @@ export function parseOperation(raw: unknown): Operation | null {
           notes: (text(it.notes, 8000) ?? '').trim(),
           done: it.done === true,
           attachments: sanitizeAttachments(it.attachments, 20),
+          ...(geo ? { geo } : {}),
+          ...(reminder ? { reminder } : {}),
+          ...(catalogId ? { catalogId } : {}),
         },
       };
     }
@@ -120,6 +126,17 @@ export function parseOperation(raw: unknown): Operation | null {
       if (typeof p.notes === 'string') patch.notes = p.notes.slice(0, 8000);
       const fields = sanitizeFieldPatch(p.fields);
       if (fields && Object.keys(fields).length) patch.fields = fields;
+      if (p.geo === null) patch.geo = null;
+      else {
+        const geo = sanitizeGeo(p.geo);
+        if (geo) patch.geo = geo;
+      }
+      if (p.reminder === null) patch.reminder = null;
+      else {
+        const reminder = sanitizeReminder(p.reminder);
+        if (reminder) patch.reminder = reminder;
+      }
+      if (typeof p.catalogId === 'string' && p.catalogId.trim()) patch.catalogId = p.catalogId.trim().slice(0, 80);
       return Object.keys(patch).length ? { op: 'updateItem', sectionId, itemId, patch } : null;
     }
     case 'deleteItem': {
@@ -272,6 +289,11 @@ function applyOne(trip: Trip, op: Operation, now: string, locale: Locale): StepR
         createdAt: now,
         updatedAt: now,
       };
+      const geo = sanitizeGeo(op.item.geo);
+      if (geo) item.geo = geo;
+      const reminder = sanitizeReminder(op.item.reminder);
+      if (reminder) item.reminder = reminder;
+      if (op.item.catalogId) item.catalogId = op.item.catalogId;
       if (section.items.some((i) => i.id === item.id)) return fail('Elemento già esistente');
       const nextSection: Section = { ...section, items: [...section.items, item], updatedAt: now };
       const sectionTitle = sectionDisplayTitle(section, locale);
@@ -306,6 +328,11 @@ function applyOne(trip: Trip, op: Operation, now: string, locale: Locale): StepR
         done: section.type === 'inventory' && op.patch.done !== undefined ? op.patch.done : item.done,
         updatedAt: now,
       };
+      if (op.patch.geo === null) delete nextItem.geo;
+      else if (op.patch.geo !== undefined) nextItem.geo = sanitizeGeo(op.patch.geo);
+      if (op.patch.reminder === null) delete nextItem.reminder;
+      else if (op.patch.reminder !== undefined) nextItem.reminder = sanitizeReminder(op.patch.reminder);
+      if (op.patch.catalogId !== undefined) nextItem.catalogId = op.patch.catalogId;
       const nextSection: Section = {
         ...section,
         items: section.items.map((i) => (i.id === item.id ? nextItem : i)),

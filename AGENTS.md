@@ -9,13 +9,14 @@
 - Progetto **npm workspaces**: `app` (Expo / React Native), `server` (Node), `packages/core` (logica condivisa). Nessun backend dati: l'app è **local-first**.
 - Lingue UI supportate: **italiano (predefinito) e inglese**, con selettore in Impostazioni.
 - **Git + EAS**: il repository Git è stato inizializzato il 27/12/2026 (EAS Build lo richiede). Progetto EAS collegato: **@zimogre/bussola** (`extra.eas.projectId` in `app/app.json`), `expo-dev-client` installato, `eas-cli` tra le devDependency della root, profili in `app/eas.json`. Gli APK scaricati stanno in `builds/` (ignorata da git).
+- **Funzioni dalla Sessione 4**: luoghi geolocalizzati + mappa Leaflet + distanze/link Google Maps; tab «Prenotazioni e visite» (tipo interno `tickets`) con promemoria locali (`expo-notifications`) e import biglietti (PDF/link/testo); suggerimenti automatici con filtri in Cibo e Pernottamenti (Wikivoyage/Overpass/AI); lista valigia predefinita. Moduli nativi aggiunti: `expo-notifications`, `react-native-webview`, `expo-build-properties` → **serve una nuova build EAS** per vederli sul telefono.
 
 ## 2. Comandi essenziali (dalla root `D:\bussola`)
 
 | Comando | Cosa fa |
 | --- | --- |
 | `npm install` | Installa le dipendenze e ricrea i junction dei workspace (necessario dopo uno spostamento o cancellazione di `node_modules`) |
-| `npm test` | 56 test: 23 `@bussola/core` + 33 `@bussola/server` (node:test + tsx) |
+| `npm test` | 74 test: 31 `@bussola/core` + 43 `@bussola/server` (node:test + tsx) |
 | `npm run typecheck` | `tsc --noEmit` su core, server e app |
 | `npm run lint` | ESLint dell'app (config Expo, `app/eslint.config.js`) |
 | `npm run server` | Server AI su `http://localhost:8787` (demo se manca `AI_API_KEY`; legge `server/.env`) |
@@ -82,13 +83,19 @@ Porte usate: app dev `8081`, web preview `8080`, server AI `8787`, mock provider
 | Stato app e azioni (crea/modifica/elimina, AI ops, demo) | `app/src/lib/store.tsx` |
 | Stringhe UI IT/EN | `app/src/lib/translations.ts` + `app/src/lib/i18n.tsx` |
 | Client server AI | `app/src/lib/ai.ts` |
+| Client geo/suggerimenti/import (con cache locale) | `app/src/lib/geo.ts` |
+| Promemoria locali (notifiche) | `app/src/lib/notifications.ts`, sync in `store.tsx` |
+| Mappa Leaflet (WebView/iframe), ricerca luogo | `app/src/components/MapView.tsx`, `PlaceField.tsx` |
+| Schede suggerimenti + filtri, lista valigia | `app/src/components/Suggestions.tsx`, `PackingSuggestions.tsx` |
+| Logica geo/promemoria/valigia (core) | `packages/core/src/geo.ts`, `reminders.ts`, `packing.ts` |
 | File allegati (nativo/IndexedDB) | `app/src/lib/attachments.ts` |
 | Backup export/import | `app/src/lib/backup.ts` |
 | Preferenze (URL server, chat) | `app/src/lib/settings.ts` |
 | Tema | `app/src/lib/theme.ts` |
-| Schermate | `app/src/app/index.tsx`, `settings.tsx`, `trip/new.tsx`, `trip/[id]/{index,edit,item,sections,assistant}.tsx` |
+| Schermate | `app/src/app/index.tsx`, `settings.tsx`, `trip/new.tsx`, `trip/[id]/{index,edit,item,sections,assistant,map,import}.tsx` |
 | Server HTTP / config | `server/src/http.ts`, `main.ts`, `config.ts`, `server/.env.example` |
 | Orchestrazione AI + tool | `server/src/ai.ts` (tool e prompt), `chat.ts` (validazione, tool loop, errori) |
+| Geo, suggerimenti, import, PDF, cache (server) | `server/src/geo.ts`, `suggest.ts`, `import.ts`, `pdf.ts`, `llm.ts`, `cache.ts` |
 | Assistente demo IT/EN | `server/src/demo.ts` |
 | Script di supporto | `scripts/` (`serve-web.mjs`, `postbuild-web.mjs`, `mock-provider.mjs`, `generate-icons.mjs`, `make-sample-pdf.mjs`) |
 | Documentazione | `README.md` (utente), `AGENTS.md` (regole operative), `docs/PROJECT_STATE.md` (stato e log), `docs/I18N.md` (internazionalizzazione) |
@@ -101,6 +108,17 @@ Porte usate: app dev `8081`, web preview `8080`, server AI `8787`, mock provider
 25. **Login EAS**: l'account è `zimogre` (account EAS: `@zimogre/bussola`; esiste anche `zimogria`). In ambienti non interattivi la build iOS `development` fallisce finché non ci sono credenziali Apple configurate (Apple ID + 2FA + dispositivo registrato con `npx eas device:create`): serve Apple Developer Program attivo. `eas login --device` richiede approvazione umana nel browser.
 26. **Artefatti**: `eas build:download` salva nella cache di EAS CLI (`%LOCALAPPDATA%\Temp\eas-cli-nodejs\eas-build-run-cache`), non nella cwd; copia l'APK in `D:\bussola\builds\` con nome `bussola-<profilo>-<primi 8 caratteri id>.apk`.
 27. **Server AI su dispositivo**: `localhost:8787` sul telefono non punta al PC; in Impostazioni va messo `http://<IP-del-PC>:8787` (stessa Wi-Fi, server su `0.0.0.0`) o un URL HTTPS pubblico. La modalità demo è del server (`server/src/demo.ts`), non dell'app: senza server il resto dell'app funziona, ma la chat dell'assistente mostra "server non raggiungibile".
+
+### Luoghi, suggerimenti, promemoria (Sessione 4)
+
+28. **«Prenotazioni e visite» = tipo interno `tickets`**: titoli in `templates.ts` (`Prenotazioni e visite` / `Bookings & visits`), titoli storici `Biglietti`/`Tickets` in `LEGACY_TITLES` così la migrazione non li tratta come rinomine. Non creare un nuovo `SectionType` per questo tab; i campi sono `place, type, address, date, time, price, confirmation, link`.
+29. **`Item.geo` e `Item.reminder` sono opzionali** e passano sempre da `sanitizeGeo`/`sanitizeReminder` (core). Il promemoria funziona sugli elementi con campo `date` (+ `time`, default 09:00) ed è espresso in `minutesBefore` (1–86400). Le notifiche locali si sincronizzano dallo store (`syncReminders` in `app/src/lib/notifications.ts`); chiedi il permesso solo da un'azione utente (`requestNotificationPermission`), mai all'avvio. Sul web sono no-op.
+30. **Servizi esterni solo dal server** (`server/src/geo.ts`, `suggest.ts`, `import.ts`): l'app non chiama mai direttamente Nominatim/Overpass/Wikivoyage (eccezione: tile Leaflet e link universali Google/Apple Maps). Il server usa `User-Agent` dedicato (`GEO_USER_AGENT`), rate limit su Nominatim (1 req/s) e Overpass, cache su disco in `server/.data/cache` (ignorata da git). Ogni nuova fonte deve avere cache, timeout e fallback.
+31. **Suggerimenti con filtri**: ogni proposta espone `priceLevel` (1–3, stima) e, solo se disponibile nella fonte, `rating` (per ora stelle OSM delle strutture). Non spacciare stime per prezzi/recensioni reali: le recensioni complete si aprono su Google Maps. L'AI propone, l'utente aggiunge (nessuna scrittura automatica nel viaggio). Senza AI: Wikivoyage per i testi, Overpass/OSM per i POI.
+32. **Mappa**: Leaflet + tile OpenStreetMap dentro `react-native-webview` (nativo) o iframe (web) in `components/MapView.tsx`; nessun SDK Google. Distanze/stime e URL sono in `packages/core/src/geo.ts` (`haversineMeters`, `estimateRoute`, `formatRouteEstimate`, `googleMapsDirectionsUrl`, `findTripBase`).
+33. **Import prenotazione**: PDF fino a 10 MB in base64 (body HTTP fino a 12 MB), link solo http/https pubblici (blocca localhost/reti private), testo max 12000 caratteri. Con AI: `callAiJson` (`server/src/llm.ts`), altrimenti euristiche (`import.ts`). Il PDF resta allegato locale; il file viene eliminato se si esce senza salvare.
+34. **Lista valigia**: catalogo statico in `packages/core/src/packing.ts` (`suggestPackingItems`), voci già presenti escluse per `catalogId` o titolo; `Item.catalogId` non va nei `fields` (non deve comparire nel form).
+35. **Nuovi moduli nativi** (`expo-notifications`, `react-native-webview`, `expo-build-properties` con `usesCleartextTraffic` per il server LAN): dopo averli aggiunti o cambiato `app.json` serve una nuova build EAS (`preview`/`development`) per provarli su telefono. Su web le notifiche locali non esistono.
 
 ## 5. Workflow tipico di una sessione
 
@@ -129,3 +147,7 @@ Porte usate: app dev `8081`, web preview `8080`, server AI `8787`, mock provider
 - **File picker nei test browser automatizzati**: i pulsanti che aprono il picker nativo non sono cliccabili da un agente; per caricare file si può iniettare/rendere visibile l'`<input type=file>` e usare l'upload del browser. È solo una tecnica di test, non fa parte dell'app.
 - **Screenshot**: quelli in `docs/screenshots/` sono catturati dalla build web (viewport 1000×700 CSS, DPR 1.25). Se cambi la UI, aggiorna gli screenshot principali.
 - **Non testato in questo ambiente**: installazione degli APK su dispositivi reali e build iOS (mancano device/emulatore, macOS/Xcode e credenziali Apple Developer). Dal 27/12/2026 esistono APK Android `development` e `preview` in `builds/` (prodotti da EAS); le librerie native restano compatibili con Expo Go.
+- **ESLint e `Notifications.AndroidImportance`**: è riesportato con `export *` e il plugin `import/namespace` non lo risolve; in `notifications.ts` ci sono due `eslint-disable-next-line import/namespace` motivati. Non rimuoverli senza verificare.
+- **Wikivoyage**: molte pagine italiane usano prosa o template `{{eat}}`/`{{sleep}}` (non solo elenchi `*`); `extractWikiSectionEntries` gestisce commenti HTML, elenchi, template e paragrafi. Per città-divisione (es. Parigi IT) la sezione «Dove alloggiare» può essere vuota: le zone mancano senza AI (i POI OSM funzionano lo stesso).
+- **Test automatici delle nuove funzioni**: i test server usano `fetchImpl` finto e `createJsonCache()` in memoria; non chiamano la rete reale. Nei test browser headless, `innerText` restituisce i testi con `text-transform: uppercase` (es. «INDICAZIONI», «COST»): non usarlo per verificare le etichette trasformate via stile.
+- **Server dopo modifiche**: il server gira con `tsx` senza watch; dopo modifiche a `server/src` riavvialo (termina il processo sulla porta 8787 e `npm run server`). La cache su disco è in `server/.data/cache` (puoi svuotarla per forzare dati freschi).

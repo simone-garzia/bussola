@@ -3,19 +3,23 @@
 > **Documento vivo — punto di partenza di ogni sessione.** Leggilo dopo `AGENTS.md`.
 > A fine sessione aggiorna: data, snapshot, verifiche, log sessioni, backlog.
 >
-> **Ultimo aggiornamento:** 2026-12-27 · **Versione:** 1.0.0 (MVP + UI bilingue IT/EN + build Android dev/preview via EAS) · **Percorso:** `D:\bussola`
+> **Ultimo aggiornamento:** 2026-12-27 · **Versione:** 1.0.0 (MVP + IT/EN + EAS + luoghi/mappa, prenotazioni con promemoria e import, suggerimenti con filtri, valigia predefinita) · **Percorso:** `D:\bussola`
 
 ---
 
 ## 1. Stato in una schermata
 
-**Fase attuale:** MVP completo e funzionante, verificato end-to-end sulla build web. UI e assistente disponibili in **italiano e inglese**. Documentazione per utenti (`README.md`), agenti (`AGENTS.md`), i18n (`docs/I18N.md`) e stato (`questo file`) presenti. Il 27/12/2026 il progetto è stato collegato a **EAS** (`@zimogre/bussola`, repo Git inizializzato, `expo-dev-client` installato) e sono state prodotte le prime **build Android**: `development` (dev client) e `preview` (**APK autonomo** in `builds/`).
+**Fase attuale:** MVP completo e funzionante, verificato end-to-end sulla build web. UI e assistente disponibili in **italiano e inglese**. Il 27/12/2026 il progetto è stato collegato a **EAS** (`@zimogre/bussola`, repo Git, `expo-dev-client`) con le prime **build Android** `development` e `preview`; nella **Sessione 4** sono state aggiunte: luoghi geolocalizzati con mappa Leaflet, distanze e indicazioni Google Maps; tab **Prenotazioni e visite** con promemoria locali e **import biglietti** (PDF/link/testo); **suggerimenti automatici con filtri** in Cibo e Pernottamenti (Wikivoyage + OpenStreetMap + AI opzionale); **lista valigia predefinita**.
 
 | Area | Stato | Note |
 | --- | --- | --- |
 | Viaggi (CRUD, date, copertina, ricerca, filtri, stati) | ✅ Fatto | Calendario custom, stato automatico, ordinamento |
-| Sezioni componibili (7 standard + personalizzate) | ✅ Fatto | Aggiungi / rinomina / riordina / elimina; max 20 |
-| Inventario con checklist e avanzamento | ✅ Fatto | Spunta dalla lista, salvataggio rapido |
+| Sezioni componibili (7 standard + personalizzate) | ✅ Fatto | Aggiungi / rinomina / riordina / elimina; max 20; «Biglietti» → «Prenotazioni e visite» con migrazione automatica |
+| Inventario con checklist, avanzamento e **lista predefinita** | ✅ Fatto | Spunta dalla lista, salvataggio rapido; catalogo di ~70 voci (categorie, stagione, durata, mare/montagna), «Aggiungi tutti», voci custom |
+| **Luoghi, mappa e distanze** | ✅ Fatto | Ricerca Nominatim, coordinate su `Item.geo`, anteprima Leaflet, chip «~ km · min a piedi» dalla base, indicazioni Google Maps (piedi/auto/mezzi), schermata Mappa del viaggio |
+| **Prenotazioni e visite: promemoria e import** | ✅ Fatto | Promemoria locali (expo-notifications) con preset/custom; import da PDF (pdfjs), link pubblico o testo con AI (se configurata) o euristiche; il PDF resta allegato |
+| **Suggerimenti automatici con filtri (Cibo, Pernottamenti)** | ✅ Fatto | Piatti/zone da AI o Wikivoyage; locali/strutture reali da OpenStreetMap (Overpass); filtri costo, distanza dal centro, distanza dall'hotel, con valutazioni; cache server + locale; «Aggiorna» |
+| **Mappa del viaggio** | ✅ Fatto | Marker di base ed elementi geolocalizzati, elenco con distanze e indicazioni |
 | Allegati file (≤ 20 MB) e link | ✅ Fatto | File nativo in Documenti app / web in IndexedDB; link normalizzati |
 | Backup completo JSON con allegati | ✅ Fatto | Export/import verificato con PDF in base64 |
 | Viaggio demo "Parigi in 5 giorni" / "Paris in 5 days" | ✅ Fatto | Creato nella lingua attiva; non viene riscritto se già presente |
@@ -23,18 +27,21 @@
 | Assistente demo (senza chiave) IT/EN | ✅ Fatto | Parser deterministico; comandi principali in entrambe le lingue |
 | Assistente AI (provider compatibile OpenAI) | ✅ Fatto / ⚙️ da configurare | Tool loop testato con provider finto; manca solo una chiave reale in `server/.env` |
 | Server AI con modalità demo automatica | ✅ Fatto | `/api/health`, `/api/ai/chat`; nessuna auth (solo LAN/locale) |
+| Server: API gratuite geo, suggerimenti, import | ✅ Fatto | `/api/geo/search`, `/api/geo/route`, `/api/suggest/food`, `/api/suggest/stays`, `/api/import/booking`; cache su disco `.data/cache` |
 | Build web di produzione | ✅ Fatto | `npm run build:web` → `app/dist`; `npm run preview` |
 | EAS: progetto, repo Git, `eas.json`, `expo-dev-client` | ✅ Fatto | `@zimogre/bussola` (`projectId` in `app.json`), profili `development`/`development-simulator`/`preview`/`production` |
 | Build Android `development` (dev client) | ✅ Fatto | Build `752c92d9…` (27/12); APK 265,2 MB in `builds/bussola-development-752c92d9.apk`; richiede Metro sul PC |
-| Build Android `preview` (APK autonomo) | ✅ Fatto | Build `45672de4…` (27/12); APK 99,5 MB con bundle incluso in `builds/bussola-preview-45672de4.apk` |
+| Build Android `preview` (v1, senza moduli Sessione 4) | ✅ Fatto | Build `45672de4…` (27/12); APK 99,5 MB con bundle incluso in `builds/bussola-preview-45672de4.apk` |
+| Nuova build Android `preview` (con notifiche/webview) | ⏳ Da fare | Serve per provare su telefono promemoria, mappa e suggerimenti: `expo-notifications`, `react-native-webview`, `expo-build-properties` sono moduli nativi |
 | Installazione/prova su Android fisico | ⏳ Da fare | Nessun telefono/emulatore in questo ambiente: l'APK preview va installato e provato dall'utente |
 | Build iOS e prova su iPhone | ⏳ Bloccata | Serve Apple Developer Program attivo + Apple ID/2FA (login interattivo) e dispositivo registrato; `development-simulator` pronto per un eventuale Mac |
 | Pubblicazione Play Store / App Store | ❌ Non iniziata | Servono account store, privacy policy, `production` + `eas submit` |
 | Sincronizzazione cloud multi-dispositivo | ❌ Non iniziata | Backlog §8 |
-| Notifiche / promemoria | ❌ Non iniziate | Backlog §8 |
-| Test end-to-end automatici e CI | ❌ Non iniziati | Backlog §8 |
+| Notifiche locali pianificate (sync, permessi) | ✅ Fatto / ⏳ non provate su device | Pianificazione e permessi implementati e testati in build; consegna su telefono da verificare; sul web non supportate |
+| Provider AI reale con chiave | ⏳ Da fare | Percorsi AI di chat, suggerimenti e import coperti con provider finto; la verifica E2E usa i fallback gratuiti |
+| Test end-to-end automatici e CI | ❌ Non iniziati | Script CDP manuali in `%TEMP%\opencode\bussola-cdp-features.mjs` |
 
-**Prossimo passo consigliato:** installare `builds/bussola-preview-45672de4.apk` su un Android reale e provare il flusso completo (viaggio demo, allegati, backup, assistente demo; poi AI vera con server sul PC o `.env` con chiave). In parallelo: provare un provider AI reale in `server/.env` e, per iPhone, decidere tra Expo Go (gratis) e Apple Developer Program (build nativa).
+**Prossimo passo consigliato:** rifare la build `preview` Android (moduli nativi nuovi), installarla su un Android reale e provare sul campo: ricerca luogo + mappa + indicazioni Google Maps, promemoria di una prenotazione (permesso notifiche), import di un PDF/link, suggerimenti Cibo/Pernottamenti con filtri (server sul PC via IP LAN), lista valigia. Poi: chiave AI reale in `server/.env` per confrontare i suggerimenti AI con i fallback gratuiti, e per iPhone decidere tra Expo Go e Apple Developer Program.
 
 ---
 
@@ -42,18 +49,18 @@
 
 ```text
 app/ (Expo SDK 58 + React Native 0.88 + expo-router, TypeScript, web/iOS/Android)
-  ├─ src/app/        schermate (home, settings, trip/new, trip/[id]/{index,edit,item,sections,assistant})
-  ├─ src/components/ UI riutilizzabile (Button, TextField, DateField, TripCard, ItemCard, TripForm, …)
-  └─ src/lib/        store locale, i18n + translations, ai client, attachments, backup, settings, theme
-packages/core/       @bussola/core: tipi, template IT/EN, date IT/EN, sanitize, operazioni, demo, locale
-server/              @bussola/server: HTTP Node, validazione, tool loop AI, prompt IT/EN, demo parser IT/EN
+  ├─ src/app/        schermate (home, settings, trip/new, trip/[id]/{index,edit,item,sections,assistant,map,import})
+  ├─ src/components/ UI riutilizzabile (Button, TextField, DateField, TripCard, ItemCard, TripForm, MapView, PlaceField, Suggestions, PackingSuggestions, …)
+  └─ src/lib/        store locale, i18n + translations, ai, geo (client+cache), notifications, attachments, backup, settings, theme
+packages/core/       @bussola/core: tipi, template IT/EN, date IT/EN, sanitize, operazioni, geo, promemoria, valigia, demo, locale
+server/              @bussola/server: HTTP Node, tool loop AI, demo IT/EN, proxy geo (Nominatim/OSRM/Overpass/Wikivoyage), suggerimenti, import PDF, cache
 scripts/             serve-web, postbuild-web, mock-provider, generate-icons, make-sample-pdf
 docs/                PROJECT_STATE.md, I18N.md, screenshots/
 ```
 
-- **Local-first**: lo stato è in `AsyncStorage` (`bussola.trips.v1`); niente backend dati.
-- **AI come operazioni**: il server esegue i tool su una copia del viaggio e restituisce `operations`; l'app le valida e le applica con `applyOperations(..., locale)`. Nessuna scrittura diretta lato server.
-- **Lingua**: `locale` (`it` | `en`) viaggia con la richiesta AI; il server risponde e genera etichette/errori nella lingua scelta. Dettagli in `docs/I18N.md`.
+- **Local-first**: lo stato è in `AsyncStorage` (`bussola.trips.v1`); niente backend dati. I servizi esterni (geocodifica, routing, POI, Wikivoyage) passano dal server Node e vengono messi in cache; l'app tiene una cache locale degli ultimi suggerimenti.
+- **AI come operazioni**: il server esegue i tool su una copia del viaggio e restituisce `operations`; l'app le valida e le applica con `applyOperations(..., locale)`. Nessuna scrittura diretta lato server. Anche per suggerimenti e import l'AI è opzionale: senza chiave valgono Wikivoyage/OSM/euristiche.
+- **Lingua**: `locale` (`it` | `en`) viaggia con le richieste; il server risponde e genera etichette/errori nella lingua scelta. Dettagli in `docs/I18N.md`.
 
 Maggiori dettagli su architettura, scelte e flusso AI: `README.md` §3 e `AGENTS.md`.
 
@@ -70,8 +77,11 @@ Maggiori dettagli su architettura, scelte e flusso AI: `README.md` §3 e `AGENTS
 | File allegati (nativo) | `<Documenti>/bussola-attachments/<attId>_<nome>` | file copiato |
 | File allegati (web) | IndexedDB `bussola-files` → store `files`, chiave = `attId`; `uri = idb://<attId>` | Blob |
 | Backup | file `bussola-backup-AAAAMMGG-HHMM.json` | `{ app:'bussola', version:1, exportedAt, trips, files: { [attId]: { name, mimeType, base64 } } }` |
+| Cache locale suggerimenti | `bussola.suggestions.v2.food.<tripId>` e `...stays.<tripId>` | `{ key, data }` (ultimo risultato del server, usato anche offline) |
+| Promemoria pianificati | `bussola.reminders.v1` | `{ [tripId:itemId]: { id, fingerprint } }` (id notifica locale + impronta per capire se è cambiata) |
+| Cache server | `server/.data/cache/*.json` (ignorata da git) | voci con scadenza: geocodifica 30 g, percorsi/suggerimenti 7 g, POI OSM 24 h |
 
-Note modello: `Trip` → `Section[]` (con `type`, `title`, `titleIsCustom`, `icon`) → `Item[]` (`title`, `done`, `fields`, `notes`, `attachments[]`). Dettagli in `packages/core/src/types.ts`.
+Note modello: `Trip` → `Section[]` (con `type`, `title`, `titleIsCustom`, `icon`) → `Item[]` (`title`, `done`, `fields`, `notes`, `attachments[]`, e opzionali `geo`, `reminder`, `catalogId`). `tickets` è il tipo interno di «Prenotazioni e visite». Dettagli in `packages/core/src/types.ts`.
 
 ---
 
@@ -98,7 +108,7 @@ Configurazione: `server/.env` (da `server/.env.example`). Variabili: `PORT` (878
 
 ```bash
 cd /d D:\bussola        # PowerShell: Set-Location D:\bussola
-npm test                # 56 test: 23 core + 33 server
+npm test                # 74 test: 31 core + 43 server
 npm run typecheck       # core + server + app
 npm run lint            # ESLint app
 npm run build:web       # export web + postbuild (index.html)
@@ -108,8 +118,8 @@ npm run server          # http://localhost:8787 (demo senza .env)
 
 ### Test automatici (copertura)
 
-- **`@bussola/core` (23):** date/intervalli/stati IT e EN; operazioni (merge campi, rimozione, sezioni, updateTrip, salti, parsing difensivo, etichette EN, normalizzazione titoli predefiniti); link sicuri; demo IT/EN; sanitize e migrazione `titleIsCustom`; localizzazione template; ordinamento; ricerca IT/EN.
-- **`@bussola/server` (33):** demo IT (tutti i comandi, accenti, errori) e demo EN (riepilogo, checklist, spunta, sezioni, note, fallback, viaggio IT risposto in EN); tool loop AI (multi-giro, recupero errori, limiti, argomenti malformati); prompt/snapshot EN; `add_section` EN; errori provider IT/EN; HTTP (health, CORS, chat demo/AI, validazione, 404, 413, mappatura errori).
+- **`@bussola/core` (31):** date/intervalli/stati IT e EN; operazioni (merge campi, rimozione, sezioni, updateTrip, salti, parsing difensivo, etichette EN, normalizzazione titoli predefiniti); link sicuri; demo IT/EN; sanitize e migrazione `titleIsCustom`; localizzazione template; ordinamento; ricerca IT/EN; **geo** (distanza in linea d'aria, stime di percorrenza, formattazione distanze/durate, link Google/Apple Maps, base del viaggio, etichette compatte); **promemoria** (data/ora evento, default 09:00, trigger, offset preset/custom); **valigia** (catalogo ≥60 voci, condizioni stagione/mare/montagna, quantità per giorni, IT/EN); **migrazione «Biglietti» → «Prenotazioni e visite»** (titoli storici, rinomine custom); sanitize e operations di `geo`/`reminder`/`catalogId`.
+- **`@bussola/server` (43):** demo IT/EN; tool loop AI con provider finto; prompt/snapshot EN; errori provider; HTTP; **geo** (ricerca Nominatim con cache/validazione/502 localizzato, routing OSRM con cache, fallback a stima, mezzi pubblici, coordinate errate); **suggerimenti** (estrazione Wikivoyage da elenchi, sottosezioni, prosa e template; Overpass con POI ordinati per distanza; fallback AI→Wikivoyage; cache/refresh; `priceLevel` e stelle OSM; AI finto; endpoint HTTP); **import prenotazione** (euristiche data/ora/codice/link/indirizzo, PDF con testo, PDF scansionato → 422, link pubblico vs privato, estrazione AI con sanitizzazione).
 
 ### Verifica manuale end-to-end (build web)
 
@@ -125,6 +135,21 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 - [x] Modalità AI con provider finto: stato “AI connessa · mock-gpt”, tool call multipli, operazioni applicate, markdown renderizzato
 - [x] Passaggio a **English** in Impostazioni: UI, date, template, demo EN e messaggi AI in inglese, persistenza dopo reload (verificato con Chrome headless via CDP: nessun errore console; dettagli nel log)
 
+### Verifica manuale end-to-end Sessione 4 (build web, Chrome headless via CDP, server reale in demo)
+
+Tutto eseguito su `http://localhost:8080` con server su `http://localhost:8787` (chiamate reali a Nominatim, FOSSGIS routing, Overpass, Wikivoyage) — **0 errori console**:
+
+- [x] Tab **Prenotazioni e visite**: card con chip distanza dalla base («~ 3,5 km · 46 min a piedi») e promemoria («1 giorno prima»), card «Importa biglietto»; scheda Louvre con «Promemoria» e «Luogo e mappa» (mappa Leaflet in iframe, «Indicazioni» a piedi/auto/mezzi, «Apri in Google Maps»)
+- [x] **Mappa del viaggio**: 7 luoghi (base + elementi geolocalizzati), elenco con distanze e pulsanti indicazioni
+- [x] **Cibo**: «Cosa mangiare» → 3 piatti da Wikivoyage (prosa) + 12 locali OSM attorno all'hotel (fascia prezzo, distanza centro/hotel, Mappa, Recensioni); filtri: costo € (3 di 12), centro ≤500 m (0 di 12: i locali sono attorno all'hotel), hotel ≤1 km (12 di 12), con valutazioni (0 + messaggio vuoto), azzeramento; aggiunta piatto e locale (elemento con coordinate) → «Aggiunto»
+- [x] **Pernottamenti**: «Dove dormire» → 12 strutture OSM (es. Hôtel Victoria Châtelet, 3 stelle OSM, €€, 500 m dal centro / 3,0 km dall'hotel), «Nessuna zona consigliata» per Parigi senza AI; filtro € → 0 risultati; aggiunta struttura con coordinate e note stelle/fascia
+- [x] **Inventario**: «Lista predefinita» → 51 suggerimenti invernali per Parigi, 8 categorie con conteggi, filtro Documenti, aggiunta singola (`catalogId: passport`) e «Aggiungi tutti» → 61 elementi totali e messaggio di completamento
+- [x] **Import biglietto da testo**: form precompilato (titolo, luogo, tipo, indirizzo, 2027-02-14, 10:30, CASTELLO-77, link) → salvataggio con promemoria 1440 min
+- [x] **Modifica prenotazione**: ricerca luogo «Castello Sforzesco Milano» → selezione risultato Nominatim → mappa e indicazioni; promemoria cambiato a «3 ore prima» → salvato `geo` (45.470301, 9.178091) e `reminder.minutesBefore = 180`
+- [x] **Inglese** (locale forzato su localStorage): tab «Bookings & visits», «What to eat», filtri COST/FROM CENTRE/FROM HOTEL/REVIEWS, «With ratings», chip «1 day before»/«3 hours before», distanze «on foot», nessun testo italiano residuo
+- [x] **Import PDF reale** via API con `samples/biglietto-esempio.pdf`: testo estratto da pdfjs, data 2027-01-16, titolo dal nome file (euristica)
+- [x] Screenshot nuove in `docs/screenshots/`: `prenotazioni-visite.jpg`, `prenotazioni-visite-en.jpg`, `dettaglio-prenotazione.jpg`, `dettaglio-luogo-mappa.jpg`, `mappa-viaggio.jpg`, `suggerimenti-cibo.jpg`, `suggerimenti-cibo-aggiunti.jpg`, `suggerimenti-cibo-en.jpg`, `suggerimenti-pernottamenti.jpg`, `inventario-lista-predefinita.jpg`, `import-biglietto.jpg`
+
 ### Build EAS Android (Sessione 3, 27/12/2026)
 
 - Progetto EAS **@zimogre/bussola** creato con `eas init --account zimogre`; `app.json` aggiornato (`owner`, `extra.eas.projectId = c783aafa-8d08-4bd4-8a29-50d05d6d18cb`); repo Git inizializzato e committato; `expo-dev-client` e `eas-cli` installati; `builds/` aggiunta a `.gitignore`.
@@ -137,11 +162,13 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 
 - **iOS**: build non prodotta; `eas build -p ios --profile development --non-interactive` si ferma su "Failed to set up credentials" (servono Apple Developer Program attivo, Apple ID + 2FA e registrazione UDID, tutto interattivo). Su Windows non si compila localmente; resta pronto il profilo `development-simulator` per un eventuale Mac.
 - **Android su dispositivo fisico/emulatore**: APK prodotti e verificati come pacchetti, ma non installati né provati (niente adb/emulatore in questo ambiente); la verifica funzionale resta la build web.
-- **Provider AI reale** (OpenAI/OpenRouter/Groq/Ollama): flusso testato con provider finto e test HTTP; manca una chiamata con chiave reale.
+- **Notifiche locali su dispositivo**: pianificazione e permessi implementati, ma la consegna di una notifica non è stata osservata su un telefono/emulatore reale; sul web le notifiche locali non sono supportate.
+- **AI reale** (OpenAI/OpenRouter/Groq/Ollama): flusso chat, suggerimenti e import coperti con provider finto; la verifica E2E ha usato i fallback gratuiti (Wikivoyage, Overpass, euristiche).
+- **PDF scansionati**: l'import automatico richiede testo selezionabile; OCR non incluso (si allega il PDF e si compila a mano).
 
 ### Screenshot
 
-`docs/screenshots/` — italiano: `home-vuota.jpg`, `home-viaggi.jpg`, `dettaglio-voli.jpg`, `inventario.jpg`, `calendario.jpg`, `assistente-benvenuto.jpg`, `assistente-ai.jpg`, `impostazioni.jpg`; inglese (Sessione 2): `home-vuota-en.jpg`, `home-viaggi-en.jpg`, `dettaglio-voli-en.jpg`, `inventario-en.jpg`, `assistente-benvenuto-en.jpg`, `assistente-demo-en.jpg`, `impostazioni-en.jpg`.
+`docs/screenshots/` — italiano: `home-vuota.jpg`, `home-viaggi.jpg`, `dettaglio-voli.jpg`, `inventario.jpg`, `calendario.jpg`, `assistente-benvenuto.jpg`, `assistente-ai.jpg`, `impostazioni.jpg`; inglese (Sessione 2): `home-vuota-en.jpg`, `home-viaggi-en.jpg`, `dettaglio-voli-en.jpg`, `inventario-en.jpg`, `assistente-benvenuto-en.jpg`, `assistente-demo-en.jpg`, `impostazioni-en.jpg`; Sessione 4: `prenotazioni-visite.jpg`, `prenotazioni-visite-en.jpg`, `dettaglio-prenotazione.jpg`, `dettaglio-luogo-mappa.jpg`, `mappa-viaggio.jpg`, `suggerimenti-cibo.jpg`, `suggerimenti-cibo-aggiunti.jpg`, `suggerimenti-cibo-en.jpg`, `suggerimenti-pernottamenti.jpg`, `inventario-lista-predefinita.jpg`, `import-biglietto.jpg`.
 
 ---
 
@@ -165,6 +192,13 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 | 2026-12-27 | Repo Git inizializzato in `D:\bussola` (ramo `main`) | EAS Build compila dal commit Git; `builds/`, `node_modules/`, `dist/`, `.expo/` e segreti restano ignorati |
 | 2026-12-27 | EAS Build cloud + `expo-dev-client` (`app/eas.json`) | Nessun Android SDK né Mac richiesto; profili `development`, `development-simulator`, `preview`, `production` |
 | 2026-12-27 | `development` = dev client · `preview` = APK autonomo | La development carica il bundle da Metro sul PC; la preview include `index.android.bundle` e funziona senza PC né Expo Go |
+| 2026-12-27 | Luoghi/mappa: Leaflet + tile OpenStreetMap in WebView/iframe; Nominatim, routing FOSSGIS/OSRM e Overpass dal server con cache | Nessuna API key né billing; stesso codice su iOS/Android/web; Google/Apple Maps solo con URL universali per le indicazioni |
+| 2026-12-27 | «Biglietti» evolve in «Prenotazioni e visite» (tipo interno `tickets`) | I campi coincidevano; si evitano tab duplicati; migrazione automatica dei titoli storici e rinomine preservate |
+| 2026-12-27 | Promemoria con `expo-notifications` locali (preset + personalizzato) | Zero costi/server, funzionano offline; sincronizzati con lo stato dei viaggi |
+| 2026-12-27 | Lista valigia statica in `@bussola/core` (~70 voci) | Gratuita, offline, istantanea e testabile; suggerimenti per durata/stagione/destinazione |
+| 2026-12-27 | Suggerimenti: AI opzionale → Wikivoyage/OSM; prezzi e valutazioni dichiarati come stime o stelle OSM | Nessuna fonte gratuita di prezzi/recensioni reali; l'app resta utile senza chiave e non inventa dati |
+| 2026-12-27 | Import prenotazioni con `pdfjs-dist` + euristiche + AI opzionale | PDF testuali gratuiti; nessun OCR; link solo pubblici (blocco host privati) |
+| 2026-12-27 | Filtri lato app sui suggerimenti (costo, distanza centro, distanza hotel, valutazioni) | Risposta immediata, nessuna chiamata extra, funziona anche sulla cache offline |
 
 ---
 
@@ -192,7 +226,7 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
   - `npm run typecheck`: exit 0 ✅; `npm run lint`: exit 0 ✅; `npm run build:web`: exit 0 ✅ (`app/dist` con `index.html` rifinito: `lang="it"`, titolo, meta);
   - **verifica manuale UI in inglese** su build web servita da `npm run preview` (Chrome 159 headless via CDP, viewport 1000×850): cambio lingua da Impostazioni → testi e banner aggiornati subito, `bussola.settings.locale.v1 = en`; home vuota EN; caricamento demo → “Paris in 5 days”, data “16 Jan 2027”, stato “In 21 days”, nessun testo italiano residuo nella pagina; tab “Flights, Stays, Transport, Food, Tickets, Packing list, Notes, Manage”; assistente demo EN → suggerimento “Add adapter and sunglasses to my packing list” → risposta EN “Added to your packing list: “Adapter”, “Sunglasses”. In your suitcase: 2/12.”, operazioni EN, inventario “2 of 12 packed”; dopo reload lingua e dati persistono; **0 errori console**. Screenshot EN salvati in `docs/screenshots/` (`*-en.jpg`);
   - non rieseguita in questa sessione la verifica manuale IT completa della Sessione 1 (coperta dai test e dal typecheck); la verifica EN ha comunque esercitato anche il ritorno a schermate condivise IT/EN.
-- **Nota ambiente**: dopo il riavvio del server di sessione la shell è risultata temporaneamente bloccata; i comandi in coda sono poi terminati correttamente (`typecheck`, `lint`, `build:web` exit 0). Il primo `expo export` su `D:` è stato molto più lento che su `C:` (cache Metro vuota + disco più lento): i successivi export senza `--clear` sono più rapidi.
+- **Nota ambiente**: dopo il riavvio del server di sessione la shell è risultata temporaneamente bloccata; i comandi in coda sono poi terminati correttamente (`typecheck`, `lint`, `build:web` exit 0). Il primo `expo export` su `D:` è stato molto più lento che su `C:` (cache Metro vuota + disco più lento); per questo `app/package.json` ora usa `expo export --platform web` senza `--clear` (cache riutilizzata; per una build pulita basta cancellare `app/.expo` o lanciare manualmente `npx expo export --platform web --clear`). Il 27/12 l'ambiente ha rieseguito automaticamente un vecchio job di build, cancellando temporaneamente `app/dist` (la preview ha risposto 500 per pochi minuti): la build è terminata con successo e la preview (`:8080`) e il server demo (`:8787`) sono di nuovo attivi. Se la preview dà 500, controlla che `app/dist/index.html` esista e ricostruisci con `npm run build:web`.
 
 ### 2026-12-27 — Sessione 3: build di sviluppo e APK autonomo Android con EAS
 
@@ -203,6 +237,17 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 - **Verifiche:** APK controllati come ZIP validi e per presencia/assenza del bundle (`zipfile.testzip`), sha256 registrati nel README §9; `npm test` 56/56, `typecheck`, `lint` ✅; non eseguita l'installazione su dispositivo fisico.
 - **Documentazione:** aggiornati `README.md` (§4 struttura, §5 requisiti, §8 non verificato, §9 profili e comandi EAS, §10 limiti), `AGENTS.md` (§1 git/EAS, §2 comandi, nuove regole 22–27) e questo file.
 - **Aperto / prossimo:** installare e provare `builds/bussola-preview-45672de4.apk` su Android reale; decidere su Apple Developer Program per iOS; provare un provider AI reale in `server/.env`; eventuale pubblicazione Play Store/App Store.
+
+### 2026-12-27 — Sessione 4: luoghi e mappe, prenotazioni con promemoria e import, suggerimenti con filtri, valigia predefinita
+
+- **Obiettivo:** rendere subito chiare distanze e indicazioni con mappa e link Google Maps nelle tab con senso; tab Prenotazioni/Visite con import biglietti (PDF/link/testo) e notifica il giorno prima o intervallo custom; inventario con lista predefinita selezionabile; cibo tipico e pernottamenti automatici; filtri sulle proposte (costo, distanza dal centro, distanza dall'hotel, valutazioni); tutto gratuito, semplice e aggiornato durante l'uso.
+- **Ispirazione** (ricerca web su Wanderlog, TripIt, Sygic/Tripomatic e recensioni): mappa-first con distanze/tempi tra luoghi, import prenotazioni, liste preselezionate con filtri, valigia suggerita, uso offline. Implementate le parti compatibili con local-first e costo zero; rimandati timeline giorno per giorno, schermata «Oggi», budget/spese, collaborazione, OCR e inoltro email.
+- **Core:** `types.ts` (`GeoPoint`, `ItemReminder`, `Item.geo/reminder/catalogId`, patch con `null`), `geo.ts` (haversine, stime di percorrenza, formattazione, URL Google/Apple Maps, `findTripBase`, `formatRouteEstimate`), `reminders.ts` (data/ora evento, trigger, offset preset/custom), `packing.ts` (~70 voci, condizioni stagione/mare/montagna, quantità per giorni), `templates.ts` («Prenotazioni e visite» / «Bookings & visits», campo `address`, `LEGACY_TITLES`), `sanitize.ts`/`operations.ts`/`trips.ts`, demo Parigi con coordinate e promemoria. Test core 23 → 31.
+- **Server:** `cache.ts` (JSON con TTL, memoria + disco), `geo.ts` (Nominatim con throttle 1 req/s e cache 30 g; routing FOSSGIS/OSRM con cache 7 g e fallback a stima), `suggest.ts` (Wikivoyage elenchi/template/prosa, Overpass POI cibo e strutture con `priceLevel`/stelle OSM, AI opzionale, cache 7 g/24 h, refresh), `import.ts` (PDF via `pdfjs-dist`, link pubblici con blocco host privati, euristiche data/ora/codice/link/indirizzo, AI opzionale), `pdf.ts`, `llm.ts`, `http.ts` (nuovi endpoint, corpo 12 MB per l'import), `config.ts` (URL e User-Agent configurabili), `main.ts` (cache `.data/cache`). Test server 33 → 43.
+- **App:** `lib/geo.ts` (client + cache locale), `lib/notifications.ts` (permessi, canale Android, sync con cancellazione/riprogrammazione), `store.tsx` (geo/reminder/catalogId + effetto sync promemoria), `MapView.tsx` (Leaflet+OSM in WebView/iframe), `PlaceField.tsx` (ricerca, mappa, indicazioni), `Suggestions.tsx` (Cibo e Pernottamenti con filtri costo/centro/hotel/valutazioni, aggiunta, «Aggiorna»), `PackingSuggestions.tsx`, `ItemCard` (chip distanza/promemoria), `item.tsx` (promemoria preset/custom, luogo), `trip/[id]/index.tsx` (mappa, import, schede), nuove schermate `map.tsx` e `import.tsx`, traduzioni IT/EN, `app.json` (`expo-notifications`, `expo-build-properties` cleartext LAN, `NSAllowsLocalNetworking`).
+- **Dipendenze:** `expo-notifications ~58.1.12`, `react-native-webview 14.0.1`, `expo-build-properties ~58.0.12` (app); `pdfjs-dist` (server).
+- **Verifiche:** `npm test` 74/74 ✅ (31 core + 43 server), `npm run typecheck` ✅, `npm run lint` ✅, `npm run build:web` ✅; test live API reali (Nominatim, FOSSGIS 3,06 km / 41 min a piedi, Wikivoyage prosa Parigi, Overpass 12 locali / 12 strutture, import PDF `samples/biglietto-esempio.pdf`); E2E CDP sulla build web in IT e EN con **0 errori console** (dettagli in §5). Screenshot nuovi in `docs/screenshots/`.
+- **Problemi aperti / note:** la build `preview` in `builds/` (v1) non contiene i nuovi moduli nativi → serve una nuova build EAS; notifiche locali e mappa WebView da provare su dispositivo reale; senza AI le zone consigliate mancano per destinazioni con pagine-divisione (Parigi) e i piatti da prosa hanno titoli derivati dal testo; nessun prezzo/recensione reale gratuito (filtri su stime/stelle OSM + link Google Maps); OCR non incluso.
 
 <!-- TEMPLATE NUOVA SESSIONE
 ### AAAA-MM-GG — Sessione N: titolo breve
@@ -220,17 +265,21 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 
 | Priorità | Elemento | Stato | Note |
 | --- | --- | --- | --- |
-| Alta | Provare un provider AI reale (OpenAI/OpenRouter/Groq/Ollama) | Da fare | Serve solo `server/.env`; verificare qualità tool calling |
-| Alta | Installare e provare l'APK `preview` su un Android reale | Da fare | `builds/bussola-preview-45672de4.apk` (autonomo); controllare DocumentPicker, condivisione, filesystem, safe area, persistenza, backup con PDF |
+| Alta | Provare un provider AI reale (OpenAI/OpenRouter/Groq/Ollama) | Da fare | Serve solo `server/.env`; verificare qualità tool calling e dei percorsi AI di suggerimenti/import |
+| Alta | Nuova build `preview` Android con i moduli della Sessione 4 | Da fare | `expo-notifications`, `react-native-webview`, `expo-build-properties`: senza rebuild le nuove funzioni native non sono nel vecchio APK |
+| Alta | Installare e provare l'APK `preview` su un Android reale | Da fare | Flusso completo: luogo+mappa+indicazioni, promemoria (permesso notifiche), import PDF/link, suggerimenti con filtri, valigia, backup |
 | Alta | Build iOS e prova su iPhone | Bloccata: serve Apple Developer Program | Credenziali Apple + UDID dispositivo; in alternativa Expo Go per i test o `development-simulator` su Mac |
-| Alta | Pubblicazione Play Store / App Store (profilo `production`) | Idea | AAB + `eas submit`/Play Console; privacy policy; server AI HTTPS per gli utenti |
+| Alta | Pubblicazione Play Store / App Store (profilo `production`) | Idea | AAB + `eas submit`/Play Console; privacy policy; server AI/geo HTTPS per gli utenti |
 | Alta | Sincronizzazione cloud opzionale | Idea | Sync local-first con conflitti per `updatedAt`; serve backend/auth |
-| Media | Import intelligente documenti (PDF/email → elementi) + OCR foto | Idea | AI estrae volo/hotel/biglietti e propone operazioni |
-| Media | Promemoria e notifiche locali (check-in, partenza, check-out, valigia) | Idea | `expo-notifications` |
+| Media | OCR PDF scansionati/foto e inoltro email (stile TripIt) | Idea | Oggi l'import automatico richiede testo selezionabile (PDF testuali, link pubblici, testo incollato) |
+| Media | Promemoria estesi (voli, check-in, check-out, valigia) e azioni dalla notifica | Idea | Oggi promemoria solo per «Prenotazioni e visite»; base `expo-notifications` pronta |
+| Media | Vista «durante il viaggio»: timeline giorno per giorno e schermata «Oggi» | Idea | Ispirata a Wanderlog; userebbe date/ore e `geo` già presenti |
+| Media | Budget e spese di viaggio (totali, per categoria, divisione) | Idea | I campi `price` esistono già in voli, strutture, prenotazioni, spostamenti |
+| Media | Percorsi multi-tappa sulla mappa (polilinea reale OSRM, ottimizzazione tappe) + export calendario `.ics` | Idea | Oggi la mappa mostra marker e distanze stimate; il routing restituisce solo distanza/durata |
 | Media | Campi personalizzati anche nelle sezioni standard; template di viaggio riutilizzabili | Idea | Oggi solo sezioni custom e campi extra via AI |
 | Media | Aggiungere altre lingue (es. ES/DE/FR) | Idea | Procedura in `docs/I18N.md` |
 | Media | Test E2E automatici (Maestro/Detox/Playwright web) + CI | Idea | GitHub Actions: test, typecheck, lint, build web |
-| Bassa | Riordino elementi drag & drop, vista cronologica/calendario, mappa luoghi | Idea | |
+| Bassa | Riordino elementi drag & drop, vista cronologica/calendario | Idea | La mappa dei luoghi è stata fatta nella Sessione 4 |
 | Bassa | Condivisione viaggio (link/PDF/export leggibile) | Idea | |
 | Bassa | Tema scuro | Idea | Richiede palette dedicata in `theme.ts` e testi/colori di stato |
 | Bassa | Streaming delle risposte AI | Idea | SSE lato server + client |
@@ -252,7 +301,13 @@ Eseguita su Chromium (viewport 1000×700) nella Sessione 1 e aggiornata nella Se
 - Modalità demo: comandi riconosciuti con regex (non comprensione libera); qualche frase insolita può non essere interpretata.
 - I messaggi di errore di `server/src/http.ts` (404, JSON non valido, corpo troppo grande) sono solo in italiano.
 - `scripts/mock-provider.mjs` è uno strumento di test: va allineato se cambia il formato dello snapshot nel prompt.
-- **Distribuzione mobile**: una sola build Android `preview` (APK autonomo, 99,5 MB) fuori dal Play Store, senza aggiornamenti OTA; ogni modifica richiede una nuova build. La build `development` (APK 265,2 MB) richiede Metro acceso sul PC.
+- **Distribuzione mobile**: una sola build Android `preview` (APK autonomo, 99,5 MB) fuori dal Play Store, senza aggiornamenti OTA; ogni modifica richiede una nuova build. La build `development` (APK 265,2 MB) richiede Metro acceso sul PC. La build `preview` attuale è precedente ai moduli nativi della Sessione 4 (notifiche, webview): serve una nuova build.
+- **Filtri e dati disponibili**: costo = fascia stimata (categoria OSM o AI); «Con valutazioni» = stelle OSM (strutture) o valutazioni AI: per i ristoranti OSM può dare 0 risultati. Nessuna recensione testuale né prezzo reale in tempo reale; le recensioni complete si aprono su Google Maps.
+- **Suggerimenti senza AI**: Wikivoyage + OSM. Per destinazioni con pagine-divisione (Parigi IT) le zone consigliate possono mancare; i piatti da prosa hanno titoli derivati dal testo. Con chiave AI i testi sono più curati (percorso AI coperto solo da test con provider finto).
+- **Notifiche locali**: solo iOS/Android (web: nessun avviso), usano data/ora e fuso del dispositivo; consegna non ancora osservata su un dispositivo reale. Promemoria solo per «Prenotazioni e visite».
+- **Funzioni online**: ricerca luoghi, percorsi, suggerimenti e import richiedono il server Bussola raggiungibile; offline restano cache locale e link Google Maps. La mappa Leaflet richiede internet per le tile OSM.
+- **Import prenotazioni**: niente OCR (PDF scansionati da compilare a mano), link solo pubblici, estrazione AI non verificata con chiave reale; l'AI non crea da sola elementi nel viaggio.
+- **Server**: nuove chiamate esterne (Nominatim/Overpass/OSRM/Wikivoyage) con cache su disco e limiti di fair use; per uso pubblico su larga scala servono self-hosting o provider free tier.
 - **iOS**: nessuna build finché non c'è un account Apple Developer Program; i comandi EAS non interattivi non possono completare login Apple/2FA/registrazione dispositivo. Su Windows non è possibile compilare localmente.
 - **Test su dispositivo**: gli APK non sono ancora stati installati né provati su telefoni reali; i test automatici/manuali restano sulla build web.
 - **Server AI sul telefono**: l'assistente (demo o AI) richiede il server; `localhost:8787` non funziona da un telefono, serve l'IP LAN del PC (stessa Wi-Fi) o un server pubblico HTTPS. Senza server il resto dell'app funziona e la chat mostra "server non raggiungibile".

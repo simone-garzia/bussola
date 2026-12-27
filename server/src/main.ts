@@ -1,8 +1,14 @@
+import { resolve } from 'node:path';
+
+import { createJsonCache } from './cache';
 import { effectiveMode, loadConfig } from './config';
 import { createApiServer } from './http';
 
 const config = loadConfig();
-const server = createApiServer(config);
+// Cache su disco (server/.data/cache, ignorata da git): evita di ripetere
+// chiamate a Nominatim/Overpass/routing tra un riavvio e l'altro.
+const cacheDir = config.cacheDir ?? resolve(process.cwd(), '.data', 'cache');
+const server = createApiServer(config, { cache: createJsonCache(cacheDir) });
 
 server.listen(config.port, config.host, () => {
   const mode = effectiveMode(config);

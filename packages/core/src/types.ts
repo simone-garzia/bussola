@@ -61,6 +61,25 @@ export interface Attachment {
   createdAt: string;
 }
 
+export type GeoSource = 'search' | 'manual' | 'ai' | 'import' | 'suggestion' | 'demo';
+
+/** Coordinate geografiche di un luogo (facoltative: gli elementi senza luogo restano validi). */
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+  /** Nome leggibile del luogo, es. «Museo del Louvre, Parigi». */
+  label?: string;
+  source?: GeoSource;
+  /** ISO: quando è stata trovata/aggiornata la posizione. */
+  fetchedAt?: string;
+}
+
+/** Promemoria relativo a un elemento con data/ora (prenotazioni, visite, voli…). */
+export interface ItemReminder {
+  /** Minuti prima dell'evento (es. 1440 = un giorno prima). */
+  minutesBefore: number;
+}
+
 export interface Item {
   id: string;
   title: string;
@@ -69,6 +88,12 @@ export interface Item {
   fields: Record<string, string>;
   notes: string;
   attachments: Attachment[];
+  /** Luogo geolocalizzato (facoltativo). */
+  geo?: GeoPoint;
+  /** Promemoria locale (facoltativo). */
+  reminder?: ItemReminder;
+  /** Voce del catalogo valigia predefinito da cui deriva l'elemento (per evitare duplicati). */
+  catalogId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -105,8 +130,12 @@ export type TripPatch = Partial<
   Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'emoji' | 'color'>
 >;
 
-export type ItemPatch = Partial<Pick<Item, 'title' | 'done' | 'notes' | 'attachments'>> & {
+export type ItemPatch = Partial<Pick<Item, 'title' | 'done' | 'notes' | 'attachments' | 'catalogId'>> & {
   fields?: Record<string, string>;
+  /** null rimuove il luogo. */
+  geo?: GeoPoint | null;
+  /** null rimuove il promemoria. */
+  reminder?: ItemReminder | null;
 };
 
 export type TripStatus = 'draft' | 'upcoming' | 'ongoing' | 'past';
@@ -130,6 +159,9 @@ export type Operation =
         notes?: string;
         done?: boolean;
         attachments?: Attachment[];
+        geo?: GeoPoint;
+        reminder?: ItemReminder;
+        catalogId?: string;
       };
     }
   | { op: 'updateItem'; sectionId: string; itemId: string; patch: ItemPatch }

@@ -12,7 +12,23 @@ export interface ServerConfig {
   aiTimeoutMs: number;
   aiExtraHeaders: Record<string, string>;
   corsOrigin: string;
+  /** User-Agent inviato ai servizi OpenStreetMap (Nominatim/Overpass): obbligatorio per le policy. */
+  geoUserAgent?: string;
+  nominatimUrl?: string;
+  routingUrl?: string;
+  overpassUrl?: string;
+  wikivoyageUrlIt?: string;
+  wikivoyageUrlEn?: string;
+  /** Cartella per la cache su disco di geocodifica, percorsi e suggerimenti. */
+  cacheDir?: string;
 }
+
+export const DEFAULT_GEO_USER_AGENT = 'Bussola/1.0 (local-first travel planner; personal use)';
+export const DEFAULT_NOMINATIM_URL = 'https://nominatim.openstreetmap.org';
+export const DEFAULT_ROUTING_URL = 'https://routing.openstreetmap.de';
+export const DEFAULT_OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+export const DEFAULT_WIKIVOYAGE_URL_IT = 'https://it.wikivoyage.org/w/api.php';
+export const DEFAULT_WIKIVOYAGE_URL_EN = 'https://en.wikivoyage.org/w/api.php';
 
 function intFromEnv(value: string | undefined, fallback: number, min: number, max: number): number {
   const n = Number.parseInt(value ?? '', 10);
@@ -48,6 +64,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     aiTimeoutMs: intFromEnv(env.AI_TIMEOUT_MS, 30_000, 2_000, 120_000),
     aiExtraHeaders: parseExtraHeaders(env.AI_EXTRA_HEADERS),
     corsOrigin: (env.CORS_ORIGIN ?? '*').trim() || '*',
+    geoUserAgent: (env.GEO_USER_AGENT ?? DEFAULT_GEO_USER_AGENT).trim() || DEFAULT_GEO_USER_AGENT,
+    nominatimUrl: (env.NOMINATIM_URL ?? DEFAULT_NOMINATIM_URL).trim().replace(/\/+$/, '') || DEFAULT_NOMINATIM_URL,
+    routingUrl: (env.ROUTING_URL ?? DEFAULT_ROUTING_URL).trim().replace(/\/+$/, '') || DEFAULT_ROUTING_URL,
+    overpassUrl: (env.OVERPASS_URL ?? DEFAULT_OVERPASS_URL).trim() || DEFAULT_OVERPASS_URL,
+    wikivoyageUrlIt: (env.WIKIVOYAGE_URL_IT ?? DEFAULT_WIKIVOYAGE_URL_IT).trim() || DEFAULT_WIKIVOYAGE_URL_IT,
+    wikivoyageUrlEn: (env.WIKIVOYAGE_URL_EN ?? DEFAULT_WIKIVOYAGE_URL_EN).trim() || DEFAULT_WIKIVOYAGE_URL_EN,
+    cacheDir: (env.GEO_CACHE_DIR ?? '').trim() || undefined,
   };
 }
 

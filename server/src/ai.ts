@@ -68,7 +68,7 @@ export const TOOLS: ToolSpec[] = [
     function: {
       name: 'add_section',
       description:
-        'Crea una nuova sezione nel viaggio. Tipi standard: flights (Voli), lodging (Pernottamenti), transport (Spostamenti), food (Cibo), tickets (Biglietti), inventory (Inventario/checklist), notes (Note), custom (sezione personalizzata). Restituisce sectionId da usare nelle altre chiamate.',
+        'Crea una nuova sezione nel viaggio. Tipi standard: flights (Voli), lodging (Pernottamenti), transport (Spostamenti), food (Cibo), tickets (Prenotazioni e visite), inventory (Inventario/checklist), notes (Note), custom (sezione personalizzata). Restituisce sectionId da usare nelle altre chiamate.',
       parameters: {
         type: 'object',
         properties: {
@@ -85,7 +85,7 @@ export const TOOLS: ToolSpec[] = [
     function: {
       name: 'add_item',
       description:
-        'Aggiunge un elemento a una sezione esistente. Per i voli: campi airline, flightNumber, from, to, date (YYYY-MM-DD), departureTime, arrivalTime, confirmation, price, seat. Pernottamenti: address, checkIn, checkOut, confirmation, phone, price, link. Spostamenti: mode, operator, from, to, date, time, confirmation, price, link. Cibo: kind, place, area, price, tip. Biglietti: place, date, time, type, price, confirmation, link. Inventario: category, qty. Note e sezioni personalizzate: usa notes. Restituisce itemId.',
+        'Aggiunge un elemento a una sezione esistente. Per i voli: campi airline, flightNumber, from, to, date (YYYY-MM-DD), departureTime, arrivalTime, confirmation, price, seat. Pernottamenti: address, checkIn, checkOut, confirmation, phone, price, link. Spostamenti: mode, operator, from, to, date, time, confirmation, price, link. Cibo: kind, place, area, price, tip. Prenotazioni e visite: place, type, address, date, time, price, confirmation, link. Inventario: category, qty. Note e sezioni personalizzate: usa notes. Restituisce itemId.',
       parameters: {
         type: 'object',
         properties: {
@@ -173,7 +173,7 @@ const FIELD_GUIDE_IT = `Campi consigliati per tipo di sezione (tutti stringhe):
 - lodging: address, checkIn (YYYY-MM-DD), checkOut (YYYY-MM-DD), confirmation, phone, price, link
 - transport: mode, operator, from, to, date (YYYY-MM-DD), time, confirmation, price, link
 - food: kind (es. "Piatto tipico", "Locale", "Street food"), place, area, price, tip
-- tickets: place, date (YYYY-MM-DD), time, type, price, confirmation, link
+- tickets (Prenotazioni e visite): place, type, address, date (YYYY-MM-DD), time, price, confirmation, link
 - inventory: category, qty (il titolo è la cosa da portare)
 - notes / custom: nessun campo extra, usa notes e il titolo.`;
 
@@ -182,7 +182,7 @@ const FIELD_GUIDE_EN = `Recommended fields by section type (all strings):
 - lodging: address, checkIn (YYYY-MM-DD), checkOut (YYYY-MM-DD), confirmation, phone, price, link
 - transport: mode, operator, from, to, date (YYYY-MM-DD), time, confirmation, price, link
 - food: kind (e.g. "Local dish", "Restaurant", "Street food"), place, area, price, tip
-- tickets: place, date (YYYY-MM-DD), time, type, price, confirmation, link
+- tickets (bookings & visits): place, type, address, date (YYYY-MM-DD), time, price, confirmation, link
 - inventory: category, qty (the title is the item to pack)
 - notes / custom: no extra fields, use notes and the title.`;
 

@@ -14,7 +14,9 @@ import {
   type AppliedOperation,
   type Attachment,
   type CreateTripInput,
+  type GeoPoint,
   type ItemPatch,
+  type ItemReminder,
   type Locale,
   type Section,
   type SectionType,
@@ -33,6 +35,8 @@ import React, {
 } from 'react';
 
 import { deleteAttachmentFile } from './attachments';
+import { useI18n } from './i18n';
+import { syncReminders } from './notifications';
 import { removeChats } from './settings';
 
 const STORAGE_KEY = 'bussola.trips.v1';
@@ -44,6 +48,9 @@ export interface CreateItemInput {
   notes?: string;
   done?: boolean;
   attachments?: Attachment[];
+  geo?: GeoPoint;
+  reminder?: ItemReminder;
+  catalogId?: string;
 }
 
 export interface StoreApi {
@@ -98,6 +105,7 @@ function deleteFilesQuietly(attachments: Attachment[]): void {
 }
 
 export function TripProvider({ children }: { children: ReactNode }) {
+  const { locale } = useI18n();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const tripsRef = useRef<Trip[]>([]);
@@ -136,6 +144,12 @@ export function TripProvider({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, trips })).catch(() => undefined);
   }, [trips, hydrated]);
+
+  // Riallinea i promemoria locali (notifiche) a ogni modifica di viaggi o lingua.
+  useEffect(() => {
+    if (!hydrated) return;
+    void syncReminders(trips, locale);
+  }, [trips, hydrated, locale]);
 
   const mutateTrip = useCallback(
     (tripId: string, updater: (trip: Trip, now: string) => Trip | null): Trip | null => {
@@ -280,6 +294,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
             notes: input.notes,
             done: section.type === 'inventory' ? input.done === true : false,
             attachments: input.attachments,
+            geo: input.geo,
+            reminder: input.reminder,
+            catalogId: input.catalogId,
           },
           now,
         );
@@ -315,6 +332,15 @@ export function TripProvider({ children }: { children: ReactNode }) {
           attachments: patch.attachments ?? item.attachments,
           updatedAt: now,
         };
+        if (patch.geo !== undefined) {
+          if (patch.geo === null) delete nextItem.geo;
+          else nextItem.geo = patch.geo;
+        }
+        if (patch.reminder !== undefined) {
+          if (patch.reminder === null) delete nextItem.reminder;
+          else nextItem.reminder = patch.reminder;
+        }
+        if (patch.catalogId !== undefined) nextItem.catalogId = patch.catalogId;
         return {
           ...trip,
           updatedAt: now,

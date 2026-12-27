@@ -95,6 +95,7 @@ export function buildDemoTrip(nowDate: Date = new Date(), locale: Locale = 'it')
       [
         {
           title: 'Hôtel des Abbesses',
+          geo: { lat: 48.8847, lng: 2.3389, label: '18 rue des Abbesses, Montmartre, Parigi', source: 'demo' },
           fields: {
             address: en ? '18 rue des Abbesses, 75018 Paris' : '18 rue des Abbesses, 75018 Parigi',
             checkIn: start,
@@ -160,6 +161,7 @@ export function buildDemoTrip(nowDate: Date = new Date(), locale: Locale = 'it')
       [
         {
           title: en ? 'Croissant and pain au chocolat' : 'Croissant e pain au chocolat',
+          geo: { lat: 48.8867, lng: 2.3431, label: 'Montmartre, Parigi', source: 'demo' },
           fields: {
             kind: en ? 'Breakfast' : 'Colazione',
             place: en ? 'Neighbourhood bakery' : 'Boulangerie di quartiere',
@@ -172,6 +174,7 @@ export function buildDemoTrip(nowDate: Date = new Date(), locale: Locale = 'it')
         },
         {
           title: 'Steak frites',
+          geo: { lat: 48.859, lng: 2.362, label: 'Le Marais, Parigi', source: 'demo' },
           fields: {
             kind: en ? 'Local dish' : 'Piatto tipico',
             place: en ? 'Neighbourhood bistro' : 'Bistrot di zona',
@@ -184,6 +187,7 @@ export function buildDemoTrip(nowDate: Date = new Date(), locale: Locale = 'it')
         },
         {
           title: en ? 'Butter and sugar crêpe' : 'Crêpe burro e zucchero',
+          geo: { lat: 48.8425, lng: 2.35, label: 'Rue Mouffetard, Parigi', source: 'demo' },
           fields: {
             kind: 'Street food',
             place: en ? 'Stall in Rue Mouffetard' : 'Bancarella in Rue Mouffetard',
@@ -202,11 +206,14 @@ export function buildDemoTrip(nowDate: Date = new Date(), locale: Locale = 'it')
       [
         {
           title: en ? 'The Louvre' : 'Museo del Louvre',
+          geo: { lat: 48.8606, lng: 2.3376, label: en ? 'The Louvre, Paris' : 'Museo del Louvre, Parigi', source: 'demo' },
+          reminder: { minutesBefore: 1440 },
           fields: {
-            place: en ? 'Rue de Rivoli, Paris' : 'Rue de Rivoli, Parigi',
+            place: en ? 'The Louvre' : 'Museo del Louvre',
+            type: en ? 'Skip-the-line ticket' : 'Biglietto salta-fila',
+            address: en ? 'Rue de Rivoli, 75001 Paris' : 'Rue de Rivoli, 75001 Parigi',
             date: day(1),
             time: '09:30',
-            type: en ? 'Skip-the-line ticket' : 'Biglietto salta-fila',
             price: en ? '€22' : '22 €',
             confirmation: 'DEMO-LOUVRE',
             link: 'https://example.com/demo/louvre',
@@ -225,11 +232,14 @@ export function buildDemoTrip(nowDate: Date = new Date(), locale: Locale = 'it')
         },
         {
           title: en ? 'Eiffel Tower — summit access' : 'Torre Eiffel — accesso alla cima',
+          geo: { lat: 48.8584, lng: 2.2945, label: en ? 'Eiffel Tower, Paris' : 'Torre Eiffel, Parigi', source: 'demo' },
+          reminder: { minutesBefore: 180 },
           fields: {
-            place: en ? 'Champ de Mars, Paris' : 'Champ de Mars, Parigi',
+            place: en ? 'Eiffel Tower' : 'Torre Eiffel',
+            type: en ? 'Summit access by lift' : 'Accesso cima con ascensore',
+            address: en ? 'Champ de Mars, 75007 Paris' : 'Champ de Mars, 75007 Parigi',
             date: day(2),
             time: '17:30',
-            type: en ? 'Summit access by lift' : 'Accesso cima con ascensore',
             price: en ? '€29.50' : '29,50 €',
             confirmation: 'DEMO-TOUR-EIFFEL',
           },
@@ -239,11 +249,14 @@ export function buildDemoTrip(nowDate: Date = new Date(), locale: Locale = 'it')
         },
         {
           title: en ? 'Seine sunset cruise' : 'Crociera sulla Senna al tramonto',
+          geo: { lat: 48.8638, lng: 2.3017, label: en ? 'Pont de l’Alma, Paris' : 'Pont de l’Alma, Parigi', source: 'demo' },
+          reminder: { minutesBefore: 1440 },
           fields: {
-            place: en ? 'Pont de l’Alma, Paris' : 'Pont de l’Alma, Parigi',
+            place: en ? 'Pont de l’Alma' : 'Pont de l’Alma',
+            type: en ? '1-hour cruise' : 'Crociera di 1 ora',
+            address: en ? 'Port de la Conference, 75008 Paris' : 'Port de la Conférence, 75008 Parigi',
             date: day(3),
             time: '19:00',
-            type: en ? '1-hour cruise' : 'Crociera di 1 ora',
             price: en ? '€18' : '18 €',
             confirmation: 'DEMO-SEINE',
           },

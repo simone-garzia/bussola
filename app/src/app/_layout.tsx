@@ -61,6 +61,8 @@ function AppShell() {
             <Stack.Screen name="trip/[id]/item" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="trip/[id]/sections" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="trip/[id]/assistant" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="trip/[id]/map" />
+            <Stack.Screen name="trip/[id]/import" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           </Stack>
         </ThemeProvider>

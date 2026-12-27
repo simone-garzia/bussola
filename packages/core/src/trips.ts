@@ -1,7 +1,7 @@
 import { getTripStatus } from './dates';
 import { newId } from './ids';
 import type { Locale } from './locale';
-import { sanitizeFields } from './sanitize';
+import { sanitizeFields, sanitizeGeo, sanitizeReminder } from './sanitize';
 import {
   COVER_COLORS,
   DEFAULT_COLOR,
@@ -11,7 +11,7 @@ import {
   isDefaultSectionTitle,
   sectionDisplayTitle,
 } from './templates';
-import type { Attachment, Item, Section, SectionType, Trip } from './types';
+import type { Attachment, GeoPoint, Item, ItemReminder, Section, SectionType, Trip } from './types';
 
 export interface CreateTripInput {
   name: string;
@@ -63,12 +63,15 @@ export interface CreateItemInput {
   notes?: string;
   done?: boolean;
   attachments?: Attachment[];
+  geo?: GeoPoint;
+  reminder?: ItemReminder;
+  catalogId?: string;
   createdAt?: string;
   updatedAt?: string;
 }
 
 export function createItem(input: CreateItemInput, now: string = new Date().toISOString()): Item {
-  return {
+  const item: Item = {
     id: input.id ?? newId('itm'),
     title: input.title.trim(),
     done: input.done === true,
@@ -78,6 +81,13 @@ export function createItem(input: CreateItemInput, now: string = new Date().toIS
     createdAt: input.createdAt ?? now,
     updatedAt: input.updatedAt ?? now,
   };
+  const geo = sanitizeGeo(input.geo);
+  if (geo) item.geo = geo;
+  const reminder = sanitizeReminder(input.reminder);
+  if (reminder) item.reminder = reminder;
+  const catalogId = typeof input.catalogId === 'string' ? input.catalogId.trim().slice(0, 80) : '';
+  if (catalogId) item.catalogId = catalogId;
+  return item;
 }
 
 export function createTrip(input: CreateTripInput, opts: { id?: string; now?: string } = {}): Trip {

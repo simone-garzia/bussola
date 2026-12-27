@@ -6,4 +6,7 @@ export * from './ids';
 export * from './sanitize';
 export * from './trips';
 export * from './operations';
+export * from './geo';
+export * from './reminders';
+export * from './packing';
 export * from './demo';
