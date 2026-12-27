@@ -10,4 +10,5 @@ npm-debug.log*
 coverage/
 app/android/
 app/ios/
+builds/
 server/.data/
