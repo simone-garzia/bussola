@@ -17,16 +17,48 @@ export class GeoClientError extends Error {
   }
 }
 
+const HEALTH_TIMEOUT_MS = 6000;
+const HEALTH_TTL_MS = 30_000;
+/** Ultima verifica riuscita di `/api/health`, per URL del server. */
+const reachableAt = new Map<string, number>();
+
+/**
+ * Verifica rapida che il server Bussola sia raggiungibile prima di una richiesta lunga.
+ * Se il telefono non è sulla stessa rete del PC (o l'indirizzo è quello dell'emulatore
+ * `10.0.2.2`), l'errore arriva in pochi secondi invece di restare in attesa per 60.
+ */
+async function ensureServerReachable(base: string, locale: Locale): Promise<void> {
+  if ((reachableAt.get(base) ?? 0) + HEALTH_TTL_MS > Date.now()) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base}/api/health`, { method: 'GET', signal: controller.signal });
+    if (!res.ok) throw new Error(`health ${res.status}`);
+    reachableAt.set(base, Date.now());
+  } catch {
+    reachableAt.delete(base);
+    throw new GeoClientError(translate(locale, 'geo.serverUnreachable', { url: base }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function requestJson<T>(path: string, init: RequestInit | undefined, locale: Locale, timeoutMs: number): Promise<T> {
-  const base = await loadServerUrl();
+  const base = (await loadServerUrl()).replace(/\/+$/, '');
+  if (timeoutMs >= 30000) await ensureServerReachable(base, locale);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
   try {
-    res = await fetch(`${base.replace(/\/+$/, '')}${path}`, { ...init, signal: controller.signal });
-  } catch {
+    res = await fetch(`${base}${path}`, { ...init, signal: controller.signal });
+  } catch (error) {
     clearTimeout(timer);
-    throw new GeoClientError(translate(locale, 'ai.client.unreachable'));
+    reachableAt.delete(base);
+    const name = (error as { name?: string } | null)?.name;
+    if (name === 'AbortError' || name === 'TimeoutError') {
+      throw new GeoClientError(translate(locale, 'geo.serverTimeout', { url: base }));
+    }
+    throw new GeoClientError(translate(locale, 'geo.serverUnreachable', { url: base }));
   }
   clearTimeout(timer);
   let data: unknown = null;

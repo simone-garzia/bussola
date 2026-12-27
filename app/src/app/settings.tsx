@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { SUPPORTED_LOCALES, formatDateIt, localeLabel, tripStats, type Locale } from '@bussola/core';
+import * as Device from 'expo-device';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -270,6 +271,9 @@ export default function SettingsScreen() {
     : Platform.OS === 'android'
       ? 'settings.aiHelperAndroid'
       : 'settings.aiHelperIos';
+  // 10.0.2.2 è l'alias dell'emulatore Android: su un telefono fisico non è raggiungibile.
+  const emulatorUrlOnDevice =
+    !isWeb && Platform.OS === 'android' && Device.isDevice === true && /^https?:\/\/10\.0\.2\.2(?::\d+)?(?:\/|$)/i.test(serverUrl.trim());
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -336,6 +340,7 @@ export default function SettingsScreen() {
                 testID="server-url-input"
               />
               <Text style={styles.helperText}>{t(helperKey)}</Text>
+              {emulatorUrlOnDevice ? <Banner tone="warning" message={t('settings.emulatorUrlWarning')} /> : null}
 
               {check.state === 'checking' ? <Banner tone="info" message={t('settings.checking')} /> : null}
               {check.state === 'ok' ? (

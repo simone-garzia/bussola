@@ -19,6 +19,7 @@
 | **Luoghi, mappa e distanze** | ✅ Fatto | Ricerca Nominatim, coordinate su `Item.geo`, anteprima Leaflet, chip «~ km · min a piedi» dalla base, indicazioni Google Maps (piedi/auto/mezzi), schermata Mappa del viaggio |
 | **Prenotazioni e visite: promemoria e import** | ✅ Fatto | Promemoria locali (expo-notifications) con preset/custom; import da PDF (pdfjs), link pubblico o testo con AI (se configurata) o euristiche; il PDF resta allegato |
 | **Suggerimenti automatici con filtri (Cibo, Pernottamenti)** | ✅ Fatto | Piatti/zone da AI o Wikivoyage; locali/strutture reali da OpenStreetMap (Overpass); filtri costo, distanza dal centro, distanza dall'hotel, con valutazioni; cache server + locale; «Aggiorna» |
+| **Robustezza rete suggerimenti (fail-fast, no loop)** | ✅ Fatto (Sessione 6) | Preflight `/api/health` 6 s, un solo tentativo automatico per richiesta, errore con URL + «Riprova»/«Impostazioni»; richiede una nuova build APK per il telefono (la `ca5ff4af` ha ancora il vecchio loop) |
 | **Mappa del viaggio** | ✅ Fatto | Marker di base ed elementi geolocalizzati, elenco con distanze e indicazioni |
 | Allegati file (≤ 20 MB) e link | ✅ Fatto | File nativo in Documenti app / web in IndexedDB; link normalizzati |
 | Backup completo JSON con allegati | ✅ Fatto | Export/import verificato con PDF in base64 |
@@ -41,7 +42,7 @@
 | Provider AI reale con chiave | ⏳ Da fare | Percorsi AI di chat, suggerimenti e import coperti con provider finto; la verifica E2E usa i fallback gratuiti |
 | Test end-to-end automatici e CI | ❌ Non iniziati | Script CDP manuali in `%TEMP%\opencode\bussola-cdp-features.mjs` |
 
-**Prossimo passo consigliato:** installare `builds/bussola-preview-ca5ff4af.apk` (101,1 MB, con notifiche, mappa WebView, suggerimenti, catalogo valigia 209 voci) su un Android reale e provare sul campo: ricerca luogo + mappa + indicazioni Google Maps, promemoria di una prenotazione (permesso notifiche), import di un PDF/link, suggerimenti Cibo/Pernottamenti con filtri (server sul PC via IP LAN), lista valigia. Poi: chiave AI reale in `server/.env` per confrontare i suggerimenti AI con i fallback gratuiti, e per iPhone decidere tra Expo Go e Apple Developer Program.
+**Prossimo passo consigliato:** produrre una **nuova build Android `preview`** (deve includere il fix dei suggerimenti della Sessione 6: la `ca5ff4af` contiene ancora il loop di retry), installarla su un Android reale e provare sul campo con il server sul PC raggiunto via IP LAN (Impostazioni → `http://<IP-del-PC>:8787` → Verifica connessione): «Cosa mangiare» e «Dove dormire» con filtri, ricerca luogo + mappa + indicazioni Google Maps, promemoria di una prenotazione (permesso notifiche), import di un PDF/link, lista valigia. In parallelo: provare un provider AI reale in `server/.env` e, per iPhone, decidere tra Expo Go (gratis) e Apple Developer Program (build nativa).
 
 ---
 
@@ -255,6 +256,23 @@ Tutto eseguito su `http://localhost:8080` con server su `http://localhost:8787` 
 - **Verifiche**: `npm test` 74/74 ✅ (test valigia aggiornati: 209 voci, 10 sezioni, casi Santorini estate, Cortina inverno, Dolomiti trekking estivo), `npm run typecheck` ✅, `npm run lint` ✅, `npm run build:web` ✅. Suggerimenti: Parigi inverno 161 voci, Santorini estate 164, Dolomiti trekking 186.
 - **Build preview Android**: tentativo `193f1a85…` (commit `11c6170`) fallito con lo stesso 429. **Diagnosi**: i moduli Expo sono pubblicati come AAR precompilati su Maven Central (`expo.modules.*`, `host.exp.exponent:expo.modules.*`), che il worker EAS non riesce a scaricare (429). **Fix**: opzione di autolinking Expo `"expo": {"autolinking": {"buildFromSource": [".*"]}}` in `app/package.json` (verificata con `expo-modules-autolinking resolve --platform android --json` → `configuration.buildFromSource: [".*"]`): i moduli vengono collegati come progetti Gradle locali e compilati dal sorgente, senza scaricare gli AAR da Maven Central. Build `ca5ff4af-4b55-4079-9a14-bdcf69d4edf1` (commit `23a03ac`): **FINISHED** in ~22 minuti (13:28 → 13:50 UTC). APK scaricato in `builds/bussola-preview-ca5ff4af.apk`: 101,1 MB, 1440 voci ZIP, `assets/index.android.bundle` 3,17 MB, 2 dex, 112 librerie native, `zipfile.testzip()` ok, sha256 `bd9f776c8214170a09cb306a8131babc83e16bffb36f889d81fc3416f3989790`; artifact EAS: `https://expo.dev/artifacts/eas/Vp-4hCkOXyh0E0Qt8QQUhgDgREWipe5tuPr2Wyi8mpc.apk`. Contiene i moduli Sessione 4 (expo-notifications, react-native-webview, cleartext LAN) e il catalogo valigia ampliato.
 
+### 2026-12-27 — Sessione 6: fix «Cosa mangiare» / «Dove dormire» bloccati sul telefono
+
+- **Sintomo riportato dall'utente:** sul telefono (APK `preview` `ca5ff4af`) le proposte di Cibo e Pernottamenti girano all'infinito senza risultati; sul web funzionano.
+- **Diagnosi (due cause sovrapposte):**
+  1. **Rete**: l'app su Android usa di default `http://10.0.2.2:8787`, alias dell'emulatore che da un telefono fisico non è raggiungibile (serve l'IP LAN del PC in Impostazioni, stessa Wi-Fi, `npm run server` attivo e firewall aperto). Sul web `localhost:8787` punta al PC stesso, quindi funzionava.
+  2. **Bug di codice (loop)**: in `Suggestions.tsx` (entrambe le card) l'effetto di caricamento dipendeva da `loadedKey !== requestKey && !loading`; in caso di errore `loadedKey` restava null e `loading` tornava `false`, quindi l'effetto rilanciava `load(false)` all'infinito (ogni tentativo bloccato fino al timeout di 60 s) → spinner continuo e nessun errore stabile. Su web il primo tentativo riusciva e il loop non si vedeva.
+- **Fix:**
+  - `app/src/components/Suggestions.tsx`: nuovo stato `attemptedKey` (un solo tentativo automatico per chiave, riuscito o fallito); dopo un errore la scheda resta sull'errore con pulsanti **Riprova** e **Impostazioni** (nessun retry automatico); riaprendo la scheda dopo un errore si ritenta una volta. Stesso trattamento per Cibo e Pernottamenti.
+  - `app/src/lib/geo.ts`: preflight `GET /api/health` con timeout 6 s e cache 30 s per le richieste lunghe (suggerimenti, import), così un server irraggiungibile dà errore in pochi secondi invece di 60; messaggi dedicati `geo.serverUnreachable` (con URL e istruzioni Wi-Fi/IP/firewall) e `geo.serverTimeout`.
+  - `app/src/lib/translations.ts`: nuove chiavi IT/EN `suggest.retry`, `suggest.openSettings`, `geo.serverUnreachable`, `geo.serverTimeout`, `settings.emulatorUrlWarning`.
+  - `app/src/app/settings.tsx`: avviso (solo su Android fisico, `Device.isDevice`) se l'indirizzo del server è ancora `10.0.2.2`.
+  - `README.md` (sezione suggerimenti + note build/telefono + verifiche), `AGENTS.md` (regola 37), questo documento.
+- **Verifiche (in `D:\bussola`):** `npm test` 74/74 ✅ (31 core + 43 server), `npm run typecheck` ✅, `npm run lint` ✅, `npm run build:web` ✅. E2E Chrome headless via CDP su build web + server demo:
+  - server irraggiungibile (`http://10.0.2.2:8787`): «Cosa mangiare» mostra l'errore in **6,2 s** con «Riprova» e «Impostazioni»; nei **9 s** successivi **0** nuove richieste API, spinner assente; «Riprova» fa **1** solo tentativo e poi torna in errore senza altri retry;
+  - server raggiungibile (`http://localhost:8787`): risultati in **1,2 s** (48 locali, 6 piatti), «Dove dormire» 48 strutture; **0 errori console**.
+- **Problemi aperti / note:** il fix è nel codice e nella build web; l'APK `ca5ff4af` contiene ancora il vecchio loop → **serve una nuova build `preview`** (commit + `npx eas-cli build -p android --profile preview`, ~22 min) prima di riprovare sul telefono. Sul telefono, anche con il fix, i suggerimenti richiedono il server sul PC raggiungibile via IP LAN (in Impostazioni non deve restare `10.0.2.2`/`localhost`). Non verificato su dispositivo fisico.
+
 <!-- TEMPLATE NUOVA SESSIONE
 ### AAAA-MM-GG — Sessione N: titolo breve
 
@@ -272,8 +290,8 @@ Tutto eseguito su `http://localhost:8080` con server su `http://localhost:8787` 
 | Priorità | Elemento | Stato | Note |
 | --- | --- | --- | --- |
 | Alta | Provare un provider AI reale (OpenAI/OpenRouter/Groq/Ollama) | Da fare | Serve solo `server/.env`; verificare qualità tool calling e dei percorsi AI di suggerimenti/import |
-| Alta | Nuova build `preview` Android con i moduli della Sessione 4 | Da fare | `expo-notifications`, `react-native-webview`, `expo-build-properties`: senza rebuild le nuove funzioni native non sono nel vecchio APK |
-| Alta | Installare e provare l'APK `preview` su un Android reale | Da fare | Flusso completo: luogo+mappa+indicazioni, promemoria (permesso notifiche), import PDF/link, suggerimenti con filtri, valigia, backup |
+| Alta | Nuova build `preview` Android con il fix dei suggerimenti (Sessione 6) | Da fare | Il fix fail-fast/no-loop è solo nel codice e nella build web: la `ca5ff4af` ha ancora il vecchio loop. Committare e lanciare `npx eas-cli build -p android --profile preview` (~22 min); poi copiare l'APK in `builds/` |
+| Alta | Installare e provare il nuovo APK `preview` su un Android reale | Da fare | Flusso completo: luogo+mappa+indicazioni, promemoria (permesso notifiche), import PDF/link, suggerimenti Cibo/Pernottamenti con filtri (Impostazioni → `http://<IP-del-PC>:8787`, stessa Wi-Fi, server e firewall), valigia, backup |
 | Alta | Build iOS e prova su iPhone | Bloccata: serve Apple Developer Program | Credenziali Apple + UDID dispositivo; in alternativa Expo Go per i test o `development-simulator` su Mac |
 | Alta | Pubblicazione Play Store / App Store (profilo `production`) | Idea | AAB + `eas submit`/Play Console; privacy policy; server AI/geo HTTPS per gli utenti |
 | Alta | Sincronizzazione cloud opzionale | Idea | Sync local-first con conflitti per `updatedAt`; serve backend/auth |
@@ -307,7 +325,7 @@ Tutto eseguito su `http://localhost:8080` con server su `http://localhost:8787` 
 - Modalità demo: comandi riconosciuti con regex (non comprensione libera); qualche frase insolita può non essere interpretata.
 - I messaggi di errore di `server/src/http.ts` (404, JSON non valido, corpo troppo grande) sono solo in italiano.
 - `scripts/mock-provider.mjs` è uno strumento di test: va allineato se cambia il formato dello snapshot nel prompt.
-- **Distribuzione mobile**: build Android `preview` autonoma più recente `builds/bussola-preview-ca5ff4af.apk` (101,1 MB, con moduli Sessione 4), fuori dal Play Store (sideload) e senza aggiornamenti OTA; ogni modifica richiede una nuova build (con `buildFromSource: [".*"]` ~22 min). La build `development` (APK 265,2 MB) richiede Metro acceso sul PC. Le build precedenti (`45672de4`) non hanno i moduli della Sessione 4.
+- **Distribuzione mobile**: build Android `preview` autonoma più recente `builds/bussola-preview-ca5ff4af.apk` (101,1 MB, con moduli Sessione 4; **contiene ancora il loop dei suggerimenti corretto nella Sessione 6**), fuori dal Play Store (sideload) e senza aggiornamenti OTA; ogni modifica richiede una nuova build (con `buildFromSource: [".*"]` ~22 min). La build `development` (APK 265,2 MB) richiede Metro acceso sul PC. Le build precedenti (`45672de4`) non hanno i moduli della Sessione 4. Una nuova `preview` con il fix Sessione 6 è da produrre.
 - **Filtri e dati disponibili**: costo = fascia stimata (categoria OSM o AI); «Con valutazioni» = stelle OSM (strutture) o valutazioni AI: per i ristoranti OSM può dare 0 risultati. Nessuna recensione testuale né prezzo reale in tempo reale; le recensioni complete si aprono su Google Maps.
 - **Suggerimenti senza AI**: Wikivoyage + OSM. Per destinazioni con pagine-divisione (Parigi IT) le zone consigliate possono mancare; i piatti da prosa hanno titoli derivati dal testo. Con chiave AI i testi sono più curati (percorso AI coperto solo da test con provider finto).
 - **Notifiche locali**: solo iOS/Android (web: nessun avviso), usano data/ora e fuso del dispositivo; consegna non ancora osservata su un dispositivo reale. Promemoria solo per «Prenotazioni e visite».
@@ -316,7 +334,7 @@ Tutto eseguito su `http://localhost:8080` con server su `http://localhost:8787` 
 - **Server**: nuove chiamate esterne (Nominatim/Overpass/OSRM/Wikivoyage) con cache su disco e limiti di fair use; per uso pubblico su larga scala servono self-hosting o provider free tier.
 - **iOS**: nessuna build finché non c'è un account Apple Developer Program; i comandi EAS non interattivi non possono completare login Apple/2FA/registrazione dispositivo. Su Windows non è possibile compilare localmente.
 - **Test su dispositivo**: gli APK non sono ancora stati installati né provati su telefoni reali; i test automatici/manuali restano sulla build web.
-- **Server AI sul telefono**: l'assistente (demo o AI) richiede il server; `localhost:8787` non funziona da un telefono, serve l'IP LAN del PC (stessa Wi-Fi) o un server pubblico HTTPS. Senza server il resto dell'app funziona e la chat mostra "server non raggiungibile".
+- **Server AI sul telefono**: l'assistente (demo o AI), i suggerimenti Cibo/Pernottamenti, la ricerca luoghi, i percorsi e l'import richiedono il server Bussola raggiungibile; `localhost:8787` e `10.0.2.2:8787` (default Android per l'emulatore) non funzionano da un telefono fisico: serve l'IP LAN del PC (stessa Wi-Fi) in Impostazioni → `http://<IP-del-PC>:8787`, con `npm run server` attivo e porta 8787 consentita nel firewall, oppure un server pubblico HTTPS. Senza server il resto dell'app funziona; la chat mostra "server non raggiungibile". Dalla Sessione 6 le schede dei suggerimenti, se il server non risponde, mostrano l'errore in ~6 s con «Riprova»/«Impostazioni» e non riprovano all'infinito (nell'APK `ca5ff4af` il fix non è incluso: serve una nuova build).
 - **EAS build cloud**: richiede account Expo (`@zimogre/bussola`) e connessione; `eas build:download` salva nella cache temporanea di EAS CLI, poi l'APK va copiato in `builds/`.
 
 ---

@@ -12,6 +12,7 @@ import {
   type Section,
   type Trip,
 } from '@bussola/core';
+import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -441,6 +442,7 @@ function EmptyFilters({ onReset }: { onReset: () => void }) {
 export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; section: Section; base: GeoPoint | null }) {
   const { locale, t } = useI18n();
   const { addItem } = useTrips();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -452,6 +454,9 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
   const baseKey = base ? `${base.lat.toFixed(2)},${base.lng.toFixed(2)}` : 'center';
   const requestKey = `${destination.toLocaleLowerCase('it-IT')}|${locale}|${baseKey}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  // Chiave per cui è già stato tentato un caricamento automatico (riuscito o fallito):
+  // evita che un errore di rete faccia ripartire il caricamento all'infinito.
+  const [attemptedKey, setAttemptedKey] = useState<string | null>(null);
 
   const load = useCallback(
     async (refresh: boolean) => {
@@ -466,6 +471,7 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
       } catch (err) {
         setError(err instanceof Error ? err.message : t('suggest.error'));
       } finally {
+        setAttemptedKey(requestKey);
         setLoading(false);
         setRefreshing(false);
       }
@@ -474,13 +480,13 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
   );
 
   useEffect(() => {
-    if (!(open && destination && loadedKey !== requestKey && !loading && !refreshing)) return;
+    if (!(open && destination && loadedKey !== requestKey && attemptedKey !== requestKey && !loading && !refreshing)) return;
     // Deferito in un timer: il caricamento aggiorna lo stato React e non deve avvenire nel corpo sincrono dell'effetto.
     const timer = setTimeout(() => {
       void load(false);
     }, 0);
     return () => clearTimeout(timer);
-  }, [open, destination, loadedKey, requestKey, loading, refreshing, load]);
+  }, [open, destination, loadedKey, attemptedKey, requestKey, loading, refreshing, load]);
 
   const isAdded = (title: string) => section.items.some((item) => sameTitle(item.title, title));
 
@@ -525,7 +531,11 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
   return (
     <View style={styles.card} testID="food-suggestions">
       <Pressable
-        onPress={() => setOpen((prev) => !prev)}
+        onPress={() => {
+          // Riaprendo la scheda dopo un errore si ritenta una volta (senza loop automatici).
+          if (!open && error && !data) setAttemptedKey(null);
+          setOpen((prev) => !prev);
+        }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={t('suggest.foodTitle')}
@@ -553,8 +563,11 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
             </View>
           ) : error && !data ? (
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>{error}</Text>
-              <Button title={t('suggest.refresh')} variant="secondary" size="sm" icon="refresh-outline" onPress={() => void load(false)} />
+              <Text style={styles.emptyText} testID="food-suggestions-error">{error}</Text>
+              <View style={styles.errorActions}>
+                <Button title={t('suggest.retry')} variant="secondary" size="sm" icon="refresh-outline" onPress={() => void load(false)} testID="food-retry" />
+                <Button title={t('suggest.openSettings')} variant="ghost" size="sm" icon="settings-outline" onPress={() => router.push('/settings')} testID="food-open-settings" />
+              </View>
             </View>
           ) : data ? (
             <>
@@ -649,6 +662,7 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
 export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; section: Section; base: GeoPoint | null }) {
   const { locale, t } = useI18n();
   const { addItem } = useTrips();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -659,6 +673,8 @@ export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; sect
   const destination = trip.destination.trim();
   const requestKey = `${destination.toLocaleLowerCase('it-IT')}|${locale}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  // Come per Cibo: un solo tentativo automatico per chiave, i retry restano manuali.
+  const [attemptedKey, setAttemptedKey] = useState<string | null>(null);
 
   const load = useCallback(
     async (refresh: boolean) => {
@@ -673,6 +689,7 @@ export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; sect
       } catch (err) {
         setError(err instanceof Error ? err.message : t('suggest.error'));
       } finally {
+        setAttemptedKey(requestKey);
         setLoading(false);
         setRefreshing(false);
       }
@@ -681,13 +698,13 @@ export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; sect
   );
 
   useEffect(() => {
-    if (!(open && destination && loadedKey !== requestKey && !loading && !refreshing)) return;
+    if (!(open && destination && loadedKey !== requestKey && attemptedKey !== requestKey && !loading && !refreshing)) return;
     // Deferito in un timer: il caricamento aggiorna lo stato React e non deve avvenire nel corpo sincrono dell'effetto.
     const timer = setTimeout(() => {
       void load(false);
     }, 0);
     return () => clearTimeout(timer);
-  }, [open, destination, loadedKey, requestKey, loading, refreshing, load]);
+  }, [open, destination, loadedKey, attemptedKey, requestKey, loading, refreshing, load]);
 
   const isAdded = (title: string) => section.items.some((item) => sameTitle(item.title, title));
 
@@ -728,7 +745,10 @@ export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; sect
   return (
     <View style={styles.card} testID="stays-suggestions">
       <Pressable
-        onPress={() => setOpen((prev) => !prev)}
+        onPress={() => {
+          if (!open && error && !data) setAttemptedKey(null);
+          setOpen((prev) => !prev);
+        }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={t('suggest.staysTitle')}
@@ -756,8 +776,11 @@ export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; sect
             </View>
           ) : error && !data ? (
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>{error}</Text>
-              <Button title={t('suggest.refresh')} variant="secondary" size="sm" icon="refresh-outline" onPress={() => void load(false)} />
+              <Text style={styles.emptyText} testID="stays-suggestions-error">{error}</Text>
+              <View style={styles.errorActions}>
+                <Button title={t('suggest.retry')} variant="secondary" size="sm" icon="refresh-outline" onPress={() => void load(false)} testID="stays-retry" />
+                <Button title={t('suggest.openSettings')} variant="ghost" size="sm" icon="settings-outline" onPress={() => router.push('/settings')} testID="stays-open-settings" />
+              </View>
             </View>
           ) : data ? (
             <>
@@ -870,6 +893,7 @@ const styles = StyleSheet.create({
   cardBody: { paddingHorizontal: 14, paddingBottom: 14, gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   emptyBox: { alignItems: 'center', gap: 9, paddingVertical: 10 },
+  errorActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 },
   emptyText: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.inkSoft },
   inlineError: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.danger },
 
