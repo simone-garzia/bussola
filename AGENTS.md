@@ -19,7 +19,7 @@
 | `npm test` | 74 test: 31 `@bussola/core` + 43 `@bussola/server` (node:test + tsx) |
 | `npm run typecheck` | `tsc --noEmit` su core, server e app |
 | `npm run lint` | ESLint dell'app (config Expo, `app/eslint.config.js`) |
-| `npm run server` | Server AI su `http://localhost:8787` (demo se manca `AI_API_KEY`; legge `server/.env`) |
+| `npm run server` | Avvia il server AI (porta 8787), stampa anche gli indirizzi LAN per il telefono; su Windows c'è `start-bussola-server.cmd` (doppio clic) |
 | `npm run web` | Expo dev server web su `http://localhost:8081` |
 | `npm run app` | Expo Dev Server (QR per Expo Go) |
 | `npm run build:web` | Export web statico in `app/dist` + rifinitura `index.html` |
@@ -97,7 +97,8 @@ Porte usate: app dev `8081`, web preview `8080`, server AI `8787`, mock provider
 | Orchestrazione AI + tool | `server/src/ai.ts` (tool e prompt), `chat.ts` (validazione, tool loop, errori) |
 | Geo, suggerimenti, import, PDF, cache (server) | `server/src/geo.ts`, `suggest.ts`, `import.ts`, `pdf.ts`, `llm.ts`, `cache.ts` |
 | Assistente demo IT/EN | `server/src/demo.ts` |
-| Script di supporto | `scripts/` (`serve-web.mjs`, `postbuild-web.mjs`, `mock-provider.mjs`, `generate-icons.mjs`, `make-sample-pdf.mjs`) |
+| Funzioni online | `server/src/geo.ts`, `suggest.ts`, `import.ts`, `cache.ts` |
+| Script di supporto | `scripts/` + `start-bussola-server.cmd` (avvio server su Windows con indirizzo LAN) |
 | Documentazione | `README.md` (utente), `AGENTS.md` (regole operative), `docs/PROJECT_STATE.md` (stato e log), `docs/I18N.md` (internazionalizzazione) |
 
 ### Build native ed EAS

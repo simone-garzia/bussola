@@ -288,11 +288,27 @@ npm run preview           # → http://localhost:8080 (server statico SPA)
 
 Il server ascolta su `0.0.0.0:8787`: al primo avvio Windows o macOS potrebbero chiedere di autorizzare la connessione in ingresso. In alternativa puoi avviare l'app senza server: la chat mostrerà "server non raggiungibile", ma tutto il resto funziona.
 
+### Telefono fisico con il PC come server (Wi-Fi)
+
+Per usare sul telefono le funzioni online (**Cibo/Pernottamenti**, assistente, ricerca luoghi, percorsi, import):
+
+1. **Avvia il server sul PC**: doppio clic su `start-bussola-server.cmd` nella cartella `D:\bussola` (oppure `npm run server`). Lascia aperta la finestra: stampa l'indirizzo da usare sul telefono, ad esempio `http://192.168.1.138:8787 (Wi-Fi)`.
+2. **Stessa rete**: telefono e PC collegati alla stessa Wi-Fi (non usare i dati mobili sul telefono per questa prova).
+3. **Firewall**: consenti a Node.js quando Windows lo chiede. Se la rete del PC è impostata su «Privata» e il telefono non si collega, da PowerShell **come amministratore**:
+   ```powershell
+   New-NetFirewallRule -DisplayName "Bussola server 8787" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8787 -Profile Any
+   ```
+4. **Nell'app** (APK più recente `builds/bussola-preview-cc927ca4.apk`, che contiene il fix dei suggerimenti): **Impostazioni → Indirizzo del server AI** → `http://<IP-stampato-dal-server>:8787` → **Verifica connessione** (deve dire «Server connesso»). Se è rimasto `10.0.2.2`, l'app mostra un avviso.
+5. **Prova dal browser del telefono**: `http://<IP>:8787/api/health` deve rispondere `{"ok":true,...}`. Se non risponde, il problema è rete/firewall/IP, non l'app.
+6. **Se l'IP del PC cambia** (DHCP): rileggilo dalla finestra del server o con `ipconfig` e aggiorna l'indirizzo in Impostazioni; per evitarlo assegna al PC un IP fisso dal router (prenotazione DHCP).
+7. Il PC deve restare accesso e non in sospensione mentre usi quelle funzioni. Per liberarti del PC serve un server online (§9).
+
 ### Script principali
 
 | Comando (dalla root) | Cosa fa |
 | --- | --- |
-| `npm run server` | Avvia il server AI (porta 8787, legge `server/.env` se presente) |
+| `npm run server` | Avvia il server AI (porta 8787, legge `server/.env` se presente) e stampa gli indirizzi LAN per il telefono |
+| `start-bussola-server.cmd` | Doppio clic su Windows: avvia il server in una finestra dedicata e mostra l'indirizzo da usare sul telefono |
 | `npm run app` | Avvia Expo Dev Server (iOS, Android, web) |
 | `npm run web` | Avvia Expo in modalità web |
 | `npm run build:web` | Genera la build web statica in `app/dist` |
@@ -567,14 +583,15 @@ Note operative:
 - **EAS compila dal commit Git**: committa le modifiche prima di lanciare una build (il progetto ignora `node_modules/`, `dist/`, `.expo/`, `app/android/`, `app/ios/`, `builds/`).
 - **Firma Android**: EAS ha generato e custodisce il keystore; va conservato (le build future devono usare lo stesso).
 - **Firma iOS**: la distribuzione interna richiede Apple Developer Program attivo, accesso Apple ID con 2FA e UDID dell'iPhone registrato. In ambienti non interattivi (CI/agenti) la build iOS fallisce finché le credenziali non sono configurate.
-- **Moduli nativi Sessione 4**: `expo-notifications`, `react-native-webview`, `expo-build-properties` (cleartext LAN per il server locale) sono inclusi in `app.json` e nella nuova build `preview` `ca5ff4af…` (commit `23a03ac`), che include anche il catalogo valigia da 209 voci.
+- **Moduli nativi Sessione 4**: `expo-notifications`, `react-native-webview`, `expo-build-properties` (cleartext LAN per il server locale) sono inclusi in `app.json` e nelle build `preview` da `ca5ff4af…` in poi (che includono anche il catalogo valigia da 209 voci).
 - **Rate limit Maven Central (429) e soluzione**: i primi sei tentativi (`fd941920…`, `88a4626b…`, `20548f29…`, `0ed6ad07…`, `94432d66…`, `193f1a85…`) sono falliti in fase Gradle con `429 Too Many Requests` da `repo.maven.apache.org` sugli AAR precompilati dei moduli Expo. **Soluzione**: in `app/package.json` c'è `"expo": { "autolinking": { "buildFromSource": [".*"] } }` — i moduli Expo vengono compilati dal sorgente (presente in `node_modules`) invece di scaricare gli AAR da Maven Central; resta anche il plugin `app/plugins/withMavenCache.js`. Con questa configurazione la build `preview` `ca5ff4af-4b55-4079-9a14-bdcf69d4edf1` è arrivata a **FINISHED** in ~22 minuti.
 - **Artefatti locali** (scaricati con `eas build:download` e copiati a mano in `builds/`):
-  - `builds/bussola-preview-ca5ff4af.apk` — **101,1 MB**, autonomo (bundle `assets/index.android.bundle` 3,17 MB, 2 dex, 112 librerie native), include i moduli Sessione 4 (notifiche, mappa WebView) e il catalogo valigia da 209 voci; sha256 `bd9f776c8214170a09cb306a8131babc83e16bffb36f889d81fc3416f3989790`; link EAS: https://expo.dev/artifacts/eas/Vp-4hCkOXyh0E0Qt8QQUhgDgREWipe5tuPr2Wyi8mpc.apk
+  - `builds/bussola-preview-cc927ca4.apk` — **101,1 MB**, build `cc927ca4-5924-42f5-9ae6-0ae2c92eb61b` (commit `02387e9`, 27/12/2026, ~16 min), autonomo, bundle `assets/index.android.bundle` 3,18 MB; **include il fix dei suggerimenti** (nessun loop di retry, errore in ~6 s con «Riprova»/«Impostazioni», avviso `10.0.2.2` in Impostazioni) oltre a moduli Sessione 4 e catalogo valigia 209 voci; sha256 `d1228f696f4ac506d100bce5b7a137f80fae02f9e2abecbd49066a2ef00cdf6a`; link EAS: https://expo.dev/artifacts/eas/dgyrVuX6w8J4nMmbeZtj7zy_XUF5Vd8-XhkoBHGT2YA.apk — **da installare sul telefono**.
+  - `builds/bussola-preview-ca5ff4af.apk` — 101,1 MB, build precedente (commit `23a03ac`, moduli Sessione 4 + catalogo 209 voci ma **senza** il fix dei suggerimenti: contiene ancora il loop di retry); sha256 `bd9f776c8214170a09cb306a8131babc83e16bffb36f889d81fc3416f3989790`; link EAS: https://expo.dev/artifacts/eas/Vp-4hCkOXyh0E0Qt8QQUhgDgREWipe5tuPr2Wyi8mpc.apk
   - `builds/bussola-preview-45672de4.apk` — 99,5 MB, autonomo v1 senza moduli Sessione 4, sha256 `3a3d211445580bf0afabda59d7361d347f56c2b99cfddb816e649195e8d0a785`
   - `builds/bussola-development-752c92d9.apk` — 265,2 MB, development client (Sessione 3), sha256 `81378c4ea830b8403a4d63cf68bb6c02aa6d8db7f76f372289d26646d6b43c9e`
 - **Server sul telefono**: in `preview` l'app funziona senza PC per dati locali, valigia, mappa già in cache e link Google Maps, ma **assistente, ricerca luoghi, percorsi, suggerimenti e import** hanno bisogno del server Bussola: da un telefono fisico `localhost`/`10.0.2.2` non funziona, quindi imposta in **Impostazioni** `http://<IP-del-PC>:8787` (PC e telefono sulla stessa Wi-Fi, `npm run server` attivo; senza chiave il server risponde in demo). Per una build destinata a più utenti serve un server pubblico HTTPS, predefinibile con `EXPO_PUBLIC_AI_SERVER_URL` al momento della build.
-- **«Cosa mangiare» / «Dove dormire» che girano a vuoto sul telefono** (diagnosi 27/12): due cause sovrapposte. (1) L'app su un telefono fisico usa di default l'indirizzo dell'emulatore `http://10.0.2.2:8787`, che da un telefono reale non è raggiungibile: serve l'IP del PC nella stessa Wi-Fi. (2) Nelle build fino alla `ca5ff4af` la scheda dei suggerimenti, dopo un errore di rete, ripartiva automaticamente all'infinito (effetto di caricamento che non registrava il tentativo fallito): il risultato era lo spinner continuo. **Corretto nel codice del 27/12**: preflight `/api/health` con timeout di 6 s, un solo tentativo automatico per richiesta, errore con URL e istruzioni + pulsanti «Riprova» e «Impostazioni», avviso in Impostazioni se su telefono è ancora configurato `10.0.2.2`. **Serve una nuova build `preview`** per avere il fix nell'APK: la `ca5ff4af` contiene ancora il vecchio loop. Promemoria per l'APK nuovo: telefono e PC sulla stessa Wi-Fi; `ipconfig` per l'IPv4 del PC; `npm run server` sul PC e porta 8787 consentita nel firewall; in Impostazioni `http://<IP>:8787` → «Verifica connessione»; dal browser del telefono `http://<IP>:8787/api/health` deve rispondere `{"ok":true,...}`.
+- **«Cosa mangiare» / «Dove dormire» che girano a vuoto sul telefono** (diagnosi 27/12): due cause sovrapposte. (1) L'app su un telefono fisico usa di default l'indirizzo dell'emulatore `http://10.0.2.2:8787`, che da un telefono reale non è raggiungibile: serve l'IP del PC nella stessa Wi-Fi. (2) Nelle build fino alla `ca5ff4af` la scheda dei suggerimenti, dopo un errore di rete, ripartiva automaticamente all'infinito (effetto di caricamento che non registrava il tentativo fallito): il risultato era lo spinner continuo. **Corretto nel codice del 27/12**: preflight `/api/health` con timeout di 6 s, un solo tentativo automatico per richiesta, errore con URL e istruzioni + pulsanti «Riprova» e «Impostazioni», avviso in Impostazioni se su telefono è ancora configurato `10.0.2.2`. **Il fix è incluso nel nuovo APK `builds/bussola-preview-cc927ca4.apk`** (la `ca5ff4af` contiene ancora il vecchio loop: va sostituita). Promemoria per l'APK nuovo: telefono e PC sulla stessa Wi-Fi; `start-bussola-server.cmd` (o `npm run server`) stampa l'IP del PC; porta 8787 consentita nel firewall; in Impostazioni `http://<IP>:8787` → «Verifica connessione»; dal browser del telefono `http://<IP>:8787/api/health` deve rispondere `{"ok":true,...}`.
 - **Aggiornamenti**: non è configurato EAS Update (OTA); ogni modifica al codice richiede una nuova build/APK.
 - Icone e splash sono già generate in `app/assets/images/` (rigenerabili con `node scripts/generate-icons.mjs`).
 
