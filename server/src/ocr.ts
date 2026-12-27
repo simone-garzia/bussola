@@ -9,7 +9,9 @@ import type { Locale } from '@bussola/core';
 export async function recognizeImageText(data: Uint8Array, locale: Locale = 'it'): Promise<string> {
   const { createWorker } = await import('tesseract.js');
   const lang = locale === 'en' ? 'eng' : 'ita';
-  const worker = await createWorker(lang);
+  // `errorHandler` evita che un errore del worker (es. immagine corrotta) diventi
+  // un'eccezione non gestita che farebbe cadere l'intero processo Node.
+  const worker = await createWorker(lang, undefined, { errorHandler: () => undefined });
   try {
     const input = Buffer.from(data) as unknown as Parameters<typeof worker.recognize>[0];
     const result = await worker.recognize(input);

@@ -5,7 +5,7 @@ import type { ProviderFetch } from './ai';
 import { createJsonCache } from './cache';
 import { loadConfig, type ServerConfig } from './config';
 import { handleGeoRoute } from './geo';
-import { handleBookingImport } from './import';
+import { detectImageMime, handleBookingImport } from './import';
 import { applyFoodPrefs, type PlaceSuggestion, type TextSuggestion } from './suggest';
 import { handleWeather } from './weather';
 
@@ -116,6 +116,17 @@ test('import prenotazione da foto: OCR iniettabile ed errori localizzati', async
     () => handleBookingImport(config(), { imageBase64, locale: 'it' }, { extractImage: async () => { throw new Error('boom'); } }),
     (error: unknown) => (error as { code?: string }).code === 'image_invalid',
   );
+
+  // Senza OCR iniettato, i byte che non sono un'immagine valida vengono rifiutati subito (niente tesseract).
+  await assert.rejects(
+    () => handleBookingImport(config(), { imageBase64: Buffer.from('non una immagine').toString('base64'), mimeType: 'image/png', locale: 'it' }),
+    (error: unknown) => (error as { code?: string }).code === 'image_invalid' && (error as { status?: number }).status === 422,
+  );
+  const pngHeader = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8)]);
+  assert.equal(detectImageMime(pngHeader), 'image/png');
+  assert.equal(detectImageMime(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])), 'image/jpeg');
+  assert.equal(detectImageMime(Buffer.from('RIFF0000WEBP0000')), 'image/webp');
+  assert.equal(detectImageMime(Buffer.from('testo qualsiasi')), null);
 });
 
 test('preferenze cibo: stile e budget filtrano senza svuotare i risultati', () => {

@@ -34,6 +34,20 @@ const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_TEXT_CHARS = 12000;
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp', 'image/gif', 'image/tiff'];
+
+/** Riconosce il formato immagine dai primi byte (magic number), indipendentemente dal MIME dichiarato. */
+export function detectImageMime(buffer: Buffer): string | null {
+  if (buffer.length < 12) return null;
+  const head = buffer.subarray(0, 12);
+  const hex = head.subarray(0, 4).toString('hex');
+  if (hex.startsWith('89504e47')) return 'image/png';
+  if (hex.startsWith('ffd8ff')) return 'image/jpeg';
+  if (head.subarray(0, 4).toString('ascii') === 'GIF8') return 'image/gif';
+  if (head.subarray(0, 2).toString('ascii') === 'BM') return 'image/bmp';
+  if (head.subarray(0, 4).toString('ascii') === 'RIFF' && head.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  if (hex === '49492a00' || hex === '4d4d002a') return 'image/tiff';
+  return null;
+}
 const URL_TIMEOUT_MS = 8000;
 const ALLOWED_FIELDS = ['place', 'type', 'address', 'date', 'time', 'price', 'confirmation', 'link'] as const;
 
@@ -323,12 +337,17 @@ export async function handleBookingImport(
 
   let text = '';
   if (imageBase64) {
-    const mimeRaw = typeof rawBody.mimeType === 'string' ? rawBody.mimeType.toLowerCase().split(';')[0].trim() : 'image/jpeg';
-    const mimeType = IMAGE_MIME_TYPES.includes(mimeRaw) ? mimeRaw : 'image/jpeg';
+    const declared = typeof rawBody.mimeType === 'string' ? rawBody.mimeType.toLowerCase().split(';')[0].trim() : '';
+    const mimeType = IMAGE_MIME_TYPES.includes(declared) ? declared : 'image/jpeg';
     const cleaned = imageBase64.replace(/^data:image\/[a-z0-9.+-]+;base64,/i, '').replace(/\s+/g, '');
     const buffer = Buffer.from(cleaned, 'base64');
     if (buffer.length === 0) throw new RequestError(msg(locale, 'imageInvalid'), 422, 'image_invalid');
     if (buffer.length > MAX_IMAGE_BYTES) throw new RequestError(msg(locale, 'imageTooLarge'), 413, 'image_too_large');
+    // Se i byte non sono un'immagine supportata (es. file corrotto o testo travestito), meglio rifiutare subito.
+    if (deps.extractImage === undefined) {
+      const detected = detectImageMime(buffer);
+      if (!detected) throw new RequestError(msg(locale, 'imageInvalid'), 422, 'image_invalid');
+    }
     const extract = deps.extractImage ?? ((data: Uint8Array, mime: string, lang: Locale) => recognizeImageText(data, lang === 'en' ? 'en' : 'it'));
     try {
       text = await extract(new Uint8Array(buffer), mimeType, locale);
