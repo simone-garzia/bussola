@@ -6,7 +6,8 @@
 > - Servizio Render `bussola-server-e8av` (`srv-dcomtvcipgvc7381kiog`) · blueprint `bussola` (`exs-dcomttuk1f9s73c87db0`) · workspace `My Workspace` · regione Francoforte · piano **Free** · modalità **demo** (nessuna `AI_API_KEY`)
 > - Repo GitHub pubblico: https://github.com/simone-garzia/bussola (account `simone-garzia`), branch `main`
 > - Verifiche: `/api/health` 200 `{"ok":true,"service":"bussola-ai","mode":"demo"}`; ricerca luoghi (Colosseo); percorso a piedi (2,06 km / 27 min); Cibo Parigi (3 piatti Wikivoyage + 12 locali OSM); Pernottamenti Siena (8 strutture OSM); import prenotazione (data, ora, codice); chat demo.
-> - **Overpass**: dal worker Render `overpass-api.de` non rispondeva (0 locali); aggiunto fallback su specchi pubblici nel server (commit `8358516`) e `OVERPASS_URL=https://overpass.private.coffee/api/interpreter` tra le env del servizio. Dopo il redeploy i locali/strutture OSM arrivano regolarmente.
+> - **Overpass**: dal worker Render `overpass-api.de` non rispondeva (0 locali); aggiunto fallback su specchi pubblici nel server (commit `8358516`) e `OVERPASS_URL=https://overpass.private.coffee/api/interpreter` tra le env del servizio (anche in `render.yaml`). Dopo il redeploy i locali/strutture OSM arrivano regolarmente.
+> - **Sessione 10 — nuove API online** (deploy `dep-dconm1lckfvc7399lqs0`, commit `83bb5de`/`056fbf6`): `GET /api/weather?destination=Roma&lang=it` 200 (Open-Meteo); `/api/geo/route` con `geometry` (polilinea OSRM); `/api/suggest/food` con `prefs` stile/budget (verificato vegetarian + low → 3 piatti + 3 locali); **OCR foto** su `/api/import/booking` con `imageBase64` (foto PNG di prova → data/ora/codice corretti in ~9 s; immagine corrotta → 422 `image_invalid` senza crash). `tesseract.js` scarica il modello linguistico al primo uso (non è nel repo: `*.traineddata` è in `.gitignore`).
 > - **Aggiornamenti**: `git push` su `main` (autoDeploy attivo); se il deploy non parte da solo: `render deploys create srv-dcomtvcipgvc7381kiog --confirm` oppure *Manual Deploy* nel pannello Render.
 > - **Nota app**: l'APK `cc927ca4` è precedente agli adattamenti per il server online (preflight fino a 75 s). Con Render in pausa (dopo 15 min) il primo controllo può scadere in 6 s: riprovare dopo 30–60 s. Una nuova build con `EXPO_PUBLIC_AI_SERVER_URL` preimpostato elimina anche la configurazione manuale.
 >
@@ -14,7 +15,7 @@
 
 Questa guida spiega come spostare il server Bussola dal PC a un servizio online gratuito, così che l'app sul telefono funzioni anche senza PC accesso e anche fuori casa (dati mobili).
 
-**Cosa va online:** solo il server Node (`server/` + `packages/core/`): API per suggerimenti Cibo/Pernottamenti, ricerca luoghi, percorsi, import prenotazioni, assistente (demo/AI). **I dati dell'utente restano sul telefono** (viaggi, allegati, checklist, backup): il server non salva nulla dei viaggi, solo una cache temporanea delle risposte pubbliche (Wikivoyage/OpenStreetMap/routing) che si può perdere a ogni riavvio.
+**Cosa va online:** solo il server Node (`server/` + `packages/core/`): API per suggerimenti Cibo/Pernottamenti, ricerca luoghi, percorsi (con tracciato), meteo, import prenotazioni (PDF/link/testo/foto OCR), assistente (demo/AI). **I dati dell'utente restano sul telefono** (viaggi, allegati, checklist, backup): il server non salva nulla dei viaggi, solo una cache temporanea delle risposte pubbliche (Wikivoyage/OpenStreetMap/routing/meteo) che si può perdere a ogni riavvio.
 
 ---
 
