@@ -50,7 +50,8 @@
             "usesCleartextTraffic": true
           }
         }
-      ]
+      ],
+      "./plugins/withMavenCache"
     ],
     "experiments": {
       "typedRoutes": true,
