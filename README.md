@@ -83,6 +83,14 @@ Organizzare un viaggio significa tenere insieme cose diverse: un volo con il suo
 - **U8 · Introduzione al primo avvio**: 3 schermate con «Crea il primo viaggio» / «Prova l'esempio» / «Salta», rivedibile dalle Impostazioni.
 - **U9 · Restyling**: card con ombre più morbide e bordi attenuati, icon bubbles coerenti, stati vuoti illustrati.
 
+### Web app / PWA sul telefono (gratis, senza Apple ID)
+
+- **Online su https://bussola-web.onrender.com** (Render Static Site gratuito, servizio `bussola-web`, deploy `dep-dcoou4ec6qcc738ts0i0`): è l'app completa anche su iPhone/iPad/Android/PC, con il **server online già preimpostato** (`EXPO_PUBLIC_AI_SERVER_URL` al build).
+- **Installazione su iPhone (gratis, nessun account Apple)**: apri il link in **Safari** → **Condividi** → **Aggiungi alla schermata Home** → «Aggiungi». Compare l'icona Bussola; si apre a schermo intero come un'app, senza PC acceso.
+- **Funziona anche offline** per l'app shell: un service worker precachea tutti i file (manifest + icone + bundle); i dati restano sul telefono in `localStorage`/`IndexedDB`. Le chiamate al server (meteo, suggerimenti, OCR, mappe) richiedono rete, come nell'APK.
+- **Differenze rispetto all'app nativa**: niente notifiche locali (i promemoria restano salvati ma senza avvisi), niente vibrazione (haptics), condivisione file tramite download/Web Share del browser, allegati in IndexedDB (limite 20 MB per file). Tutto il resto (Oggi, Piano, Mappa del giorno, Budget, Documenti/QR, tema scuro, onboarding, valigia) c'è.
+- **Pubblicazione**: `npm run build:web` ora copia icone PWA (`app/public/`), genera `manifest.json` e `sw.js` (precache versionata) e `404.html`; su Render ci sono la rewrite `/* → /index.html` (deep link) e il build automatico da `main`.
+
 ### Viaggi
 
 - Creazione, modifica ed eliminazione di un viaggio con **emoji**, **colore di copertina** (8 palette), destinazione, date di partenza/ritorno e note.
@@ -661,10 +669,12 @@ Note operative:
 - Procedura completa passo-passo (GitHub → Render → verifica → collegamento dell'app, aggiornamenti, sicurezza, limiti, alternative): **[`docs/DEPLOY_ONLINE.md`](docs/DEPLOY_ONLINE.md)**. Dopo un `git push` su `main` il deploy può partire da solo (autoDeploy); in alternativa `render deploys create srv-dcomtvcipgvc7381kiog --confirm` o *Manual Deploy* dal pannello Render.
 - L'app riconosce se l'indirizzo è locale o online (`isLocalServerUrl`): verso un server online aspetta fino a ~75 s il risveglio, mostra un messaggio di attesa dedicato e usa timeout più lunghi per chat e import. Per preimpostare l'URL nella build: variabile `EXPO_PUBLIC_AI_SERVER_URL` al momento della build EAS. L'APK `cc927ca4` è precedente a questi adattamenti: con il server online in pausa, il primo controllo può scadere in 6 s → riprovare dopo 30–60 s.
 
-### Web
+### Web app / PWA (online, installabile sulla schermata Home)
 
-- `npm run build:web` produce `app/dist` (SPA statica): pubblicala su Netlify, Vercel, GitHub Pages, Cloudflare Pages o qualsiasi hosting statico con fallback su `index.html`.
-- L'app web può essere installata come PWA-like dal browser ("Aggiungi alla schermata Home").
+- **URL pubblico: https://bussola-web.onrender.com** — Render Static Site gratuito `bussola-web` (`srv-dcoou46c6qcc738trvng`), repo `simone-garzia/bussola`, branch `main`, build command `npm ci && npm run build:web`, publish directory `app/dist`, variabile `EXPO_PUBLIC_AI_SERVER_URL=https://bussola-server-e8av.onrender.com`, rewrite `/* → /index.html` per i deep link. Descritto anche in `render.yaml`.
+- **Build locale**: `npm run build:web` esporta `app/dist` e poi `scripts/postbuild-web.mjs` rifinisce `index.html` (viewport `viewport-fit=cover`, manifest, apple-touch-icon, icone 192/512, `theme-color` dinamico dal tema dell'app), copia `app/public/` (icone generate con `node scripts/generate-web-icons.mjs`), genera `sw.js` con precache di tutti i file (cache `bussola-web-<hash>`, pulizia vecchie cache all'attivazione) e `404.html` per i deep link.
+- **Installazione su iPhone**: Safari → Condividi → «Aggiungi alla schermata Home». Nessun account Apple, nessuna scadenza, nessun PC acceso.
+- **Limiti web**: niente notifiche locali né haptics; allegati in IndexedDB; condivisione file tramite download/Web Share. Per l'app nativa su iPhone serve ancora Apple Developer Program (vedi sopra e §10).
 
 ---
 
@@ -676,11 +686,12 @@ Note operative:
 - **Server AI senza autenticazione**: adatto a LAN o dietro proxy protetto.
 - **Modalità demo** con comandi limitati (niente consigli di viaggio generati, niente comprensione libera).
 - L'AI non può creare allegati file né modificare le date di tutti i campi in modo strutturato (per le date dei voli aggiorna i campi testuali).
+- **App nativa iOS**: non ancora prodotta; senza Apple Developer Program (99 $/anno) Apple non consente installazioni permanenti di app native su iPhone. In alternativa gratuita c'è la **web app/PWA** https://bussola-web.onrender.com (Safari → Aggiungi alla schermata Home): mancano solo notifiche locali e haptics.
 - La condivisione di un viaggio è testuale (riepilogo via pannello di sistema) più il backup JSON; non c'è ancora collaborazione in tempo reale né link web condiviso.
 - Il backup con molti allegati può diventare grande (base64, ~33% in più) e viene costruito in memoria.
 - Tema chiaro/scuro/sistema disponibile; interfaccia in italiano e inglese (contenuti utente e chat non tradotti). Il tema scuro richiede una build aggiornata dell'app (i temi nativi `userInterfaceStyle` sono automatici).
 - **OCR**: supporta foto/screenshot (JPG, PNG, WebP, BMP, GIF, TIFF fino a 8 MB); i PDF scansionati senza testo selezionabile richiedono ancora di incollare il testo. Il primo OCR su Render può richiedere più tempo (download del modello linguistico).
-- Web: i dati dipendono da localStorage/IndexedDB del browser; la dimensione degli allegati è limitata a 20 MB per file.
+- Web: i dati dipendono da localStorage/IndexedDB del browser; la dimensione degli allegati è limitata a 20 MB per file. La PWA funziona offline per l'app shell, ma notifiche locali, haptics e condivisione file nativa non sono disponibili nel browser; la prima richiesta al server online dopo la pausa di Render può richiedere 30–60 s.
 - **Distribuzione mobile**: l'APK `preview` Android è fuori dal Play Store (sideload) e senza aggiornamenti OTA; iOS richiede Apple Developer Program; nessuna build è ancora stata provata su un dispositivo fisico.
 - **Filtri e dati disponibili**: il filtro costo usa la fascia stimata; «Con valutazioni» mostra solo elementi con stelle OSM (strutture) o valutazioni AI, quindi per i ristoranti OSM può dare 0 risultati. Non ci sono recensioni testuali né prezzi reali in tempo reale.
 - **Suggerimenti senza AI**: dipendono da Wikivoyage e OpenStreetMap. Per destinazioni con pagine-divisione (es. Parigi su Wikivoyage IT) le «zone consigliate» possono mancare; i piatti ricavati da sezioni in prosa hanno titoli derivati dal testo. Con una chiave AI i testi sono più curati.
