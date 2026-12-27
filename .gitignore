@@ -12,3 +12,6 @@ app/android/
 app/ios/
 builds/
 server/.data/
+# Modelli linguistici scaricati a runtime da tesseract.js (OCR)
+*.traineddata
+*.traineddata.gz
