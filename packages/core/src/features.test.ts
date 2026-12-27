@@ -14,7 +14,7 @@ import {
   haversineMeters,
 } from './geo';
 import { applyOperations } from './operations';
-import { PACKING_CATALOG_SIZE, suggestPackingItems } from './packing';
+import { PACKING_CATALOG_SIZE, PACKING_CATEGORIES, suggestPackingItems } from './packing';
 import { computeReminderDate, createReminder, formatReminderOffset, parseEventDateTime } from './reminders';
 import { sanitizeGeo, sanitizeItem, sanitizeReminder, sanitizeTrip } from './sanitize';
 import { getTemplate, isDefaultSectionTitle } from './templates';
@@ -210,7 +210,15 @@ test('tab Prenotazioni e visite: titolo localizzato e migrazione dal vecchio «B
 });
 
 test('inventario: catalogo predefinito e suggerimenti per stagione e destinazione', () => {
-  assert.ok(PACKING_CATALOG_SIZE >= 60);
+  // Catalogo ampio: oltre 200 voci in 10 sezioni (Bagno, Vestiario, Letto, Trekking, …).
+  assert.ok(PACKING_CATALOG_SIZE >= 200, `catalogo troppo piccolo: ${PACKING_CATALOG_SIZE}`);
+  assert.deepEqual(
+    PACKING_CATEGORIES.map((c) => c.id),
+    ['documents', 'money', 'tech', 'clothing', 'sleep', 'trekking', 'toiletries', 'health', 'bag', 'misc'],
+  );
+  assert.equal(PACKING_CATEGORIES.find((c) => c.id === 'toiletries')!.it, 'Bagno e igiene');
+  assert.equal(PACKING_CATEGORIES.find((c) => c.id === 'sleep')!.it, 'Letto e riposo');
+  assert.equal(PACKING_CATEGORIES.find((c) => c.id === 'trekking')!.it, 'Trekking e sport');
 
   const estateMare = createTrip({
     name: 'Mare',
@@ -221,14 +229,27 @@ test('inventario: catalogo predefinito e suggerimenti per stagione e destinazion
   });
   const est = suggestPackingItems(estateMare, 'it', new Date(2026, 11, 27));
   const ids = new Set(est.map((s) => s.catalogId));
+  assert.ok(est.length >= 100, `pochi suggerimenti per il mare: ${est.length}`);
   assert.ok(ids.has('swimsuit'));
   assert.ok(ids.has('sunscreen'));
   assert.ok(ids.has('beach_towel'));
+  assert.ok(ids.has('flip_flops'));
+  assert.ok(ids.has('snorkel'));
   assert.ok(!ids.has('warm_coat'));
   assert.ok(!ids.has('ski_gear'));
+  assert.ok(!ids.has('trekking_shoes')); // niente trekking/montagna a Santorini
+  assert.ok(ids.has('tracksuit') && ids.has('sport_shoes') && ids.has('sport_socks'));
+  // Bagno e igiene
+  assert.ok(ids.has('toothbrush') && ids.has('toothpaste') && ids.has('soap') && ids.has('shower_gel') && ids.has('shampoo') && ids.has('conditioner'));
+  // Letto e riposo
+  assert.ok(ids.has('pajama_light') && ids.has('sleep_mask') && ids.has('earplugs') && ids.has('travel_slippers'));
+  assert.ok(!ids.has('pajama_heavy'));
+  const toothpaste = est.find((s) => s.catalogId === 'toothpaste')!;
+  assert.equal(toothpaste.category, 'Bagno e igiene');
+  assert.equal(est.find((s) => s.catalogId === 'sleep_mask')!.category, 'Letto e riposo');
   const underwear = est.find((s) => s.catalogId === 'underwear')!;
   assert.equal(underwear.qty, '7'); // 8 giorni → tetto a 7
-  assert.equal(underwear.category, 'Abbigliamento');
+  assert.equal(underwear.category, 'Vestiario');
   const passport = est.find((s) => s.catalogId === 'passport')!;
   assert.equal(passport.title, 'Passaporto o carta d’identità');
 
@@ -244,9 +265,33 @@ test('inventario: catalogo predefinito e suggerimenti per stagione e destinazion
   assert.ok(winterIds.has('warm_coat'));
   assert.ok(winterIds.has('gloves'));
   assert.ok(winterIds.has('ski_gear'));
+  assert.ok(winterIds.has('pajama_heavy'));
+  assert.ok(winterIds.has('sleep_socks'));
+  assert.ok(winterIds.has('trekking_shoes') && winterIds.has('hiking_boots') && winterIds.has('long_socks'));
+  assert.ok(winterIds.has('toothpaste') && winterIds.has('shower_gel'));
   assert.ok(!winterIds.has('swimsuit'));
   assert.equal(winter.find((s) => s.catalogId === 'passport')!.title, 'Passport or ID card');
   assert.equal(winter.find((s) => s.catalogId === 'underwear')!.qty, '4');
+  assert.equal(winter.find((s) => s.catalogId === 'toothpaste')!.category, 'Bathroom & toiletries');
+  assert.equal(winter.find((s) => s.catalogId === 'tracksuit')!.category, 'Trekking & sport');
+
+  // Trekking estivo (senza neve): kit completo, ma niente attrezzatura da sci.
+  const estateTrekking = createTrip({
+    name: 'Trekking',
+    destination: 'Dolomiti, trekking di 3 giorni',
+    startDate: '2027-06-20',
+    endDate: '2027-06-22',
+    sectionTypes: [],
+  });
+  const trek = suggestPackingItems(estateTrekking, 'it', new Date(2026, 11, 27));
+  const trekIds = new Set(trek.map((s) => s.catalogId));
+  assert.ok(trekIds.has('trekking_shoes') && trekIds.has('hiking_boots') && trekIds.has('trekking_socks'));
+  assert.ok(trekIds.has('trekking_poles') && trekIds.has('shell_jacket') && trekIds.has('headlamp'));
+  assert.ok(trekIds.has('trekking_backpack') && trekIds.has('map_compass') && trekIds.has('blister_plasters'));
+  assert.ok(trekIds.has('tracksuit') && trekIds.has('sport_socks') && trekIds.has('long_socks'));
+  assert.ok(!trekIds.has('ski_gear'));
+  assert.ok(!trekIds.has('warm_coat'));
+  assert.equal(trek.find((s) => s.catalogId === 'trekking_shoes')!.category, 'Trekking e sport');
 });
 
 test('viaggio demo: prenotazioni geolocalizzate con promemoria', () => {

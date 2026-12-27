@@ -108,7 +108,8 @@ Organizzare un viaggio significa tenere insieme cose diverse: un volo con il suo
 
 ### Lista valigia predefinita
 
-- Nella tab **Inventario**: «Lista predefinita» con ~70 voci localizzate IT/EN (Documenti, Soldi, Elettronica, Abbigliamento, Igiene, Salute, Bagaglio, Varie), filtrate per **categoria** e suggerite in base a **durata del viaggio, stagione e destinazione** (mare, montagna…).
+- Nella tab **Inventario**: «Lista predefinita» con **209 voci** localizzate IT/EN in **10 sezioni**: Documenti, Soldi e carte, Elettronica, **Vestiario**, **Letto e riposo** (pigiama leggero/pesante, cuffia per dormire, tappi per le orecchie, ciabatte, plaid…), **Trekking e sport** (tuta, scarpe e calze sportive, scarpe/scarponi da trekking, calzettoni, bastoncini, zaino, torcia frontale, mappa e bussola…), **Bagno e igiene** (spazzolino, dentifricio, sapone, bagnoschiuma, shampoo, balsamo, rasoio, trucchi, lenti a contatto…), Salute, Bagaglio, Varie.
+- Voci filtrate per **categoria** e suggerite in base a **durata del viaggio, stagione e destinazione** (mare, montagna/sci, trekking, cammini…); le voci «sempre utili» (es. spazzolino, dentifricio, sapone, pigiama leggero, cuffia, tappi, tuta, scarpe sportive) compaiono in ogni viaggio, quelle stagionali solo quando servono. Riferimenti incrociati con checklist di OutdoorGearLab, SmarterTravel, Eagle Creek, REI, MonkeyTravel e CleverHiker.
 - Aggiunta con un tocco o «Aggiungi tutti»: le voci già presenti non vengono riproposte; quantità suggerita per mutande/calze/magliette (giorni di viaggio, max 7). Gli elementi personalizzati restano sempre possibili.
 
 ### Allegati
