@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
   SECTION_TEMPLATES,
+  collectAgendaEvents,
   coverColor,
+  daysBetween,
   formatDateRange,
   getTripStatusInfo,
+  nextAgendaEvent,
   sectionProgress,
   todayISO,
   tripStats,
@@ -16,7 +19,9 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useI18n } from '@/lib/i18n';
-import { colors, fonts, radius, shadow } from '@/lib/theme';
+import { fonts, radius, shadow, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
+import { missingPrepCount } from '@/lib/tripInsights';
 import { ProgressBar } from './ProgressBar';
 
 const STATUS_PILL: Record<TripStatus, { bg: string; fg: string }> = {
@@ -27,6 +32,8 @@ const STATUS_PILL: Record<TripStatus, { bg: string; fg: string }> = {
 };
 
 export function TripCard({ trip }: { trip: Trip }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { locale, t } = useI18n();
   const cover = coverColor(trip.color);
@@ -37,6 +44,22 @@ export function TripCard({ trip }: { trip: Trip }) {
   const inventory = trip.sections.find((s) => s.type === 'inventory');
   const invProgress = inventory ? sectionProgress(inventory) : null;
   const pill = STATUS_PILL[status.status];
+
+  // Informazioni rapide (U2): prossimo impegno se in corso, countdown se in arrivo.
+  const today = todayISO();
+  let infoText: string | null = null;
+  if (status.status === 'ongoing') {
+    const next = nextAgendaEvent(collectAgendaEvents(trip, locale), new Date());
+    infoText = next
+      ? next.event.time
+        ? t('home.nextEventTime', { title: next.event.title, time: next.event.time })
+        : t('home.nextEvent', { title: next.event.title })
+      : t('home.noMoreEvents');
+  } else if (status.status === 'upcoming' && trip.startDate) {
+    const days = daysBetween(today, trip.startDate);
+    infoText = days <= 0 ? t('trip.today') : days === 1 ? t('trip.tomorrow') : t('trip.daysToGo', { days });
+  }
+  const missing = status.status === 'past' ? 0 : missingPrepCount(trip, locale);
 
   return (
     <Pressable
@@ -107,12 +130,31 @@ export function TripCard({ trip }: { trip: Trip }) {
             </View>
           ) : null}
         </View>
+
+        {infoText ? (
+          <View style={styles.infoRow}>
+            <Ionicons
+              name={status.status === 'ongoing' ? 'time-outline' : 'hourglass-outline'}
+              size={14}
+              color={colors.primary}
+            />
+            <Text style={styles.infoText} numberOfLines={1}>
+              {infoText}
+            </Text>
+            {status.status !== 'past' && missing > 0 ? (
+              <Text style={styles.missingText} numberOfLines={1}>
+                {missing === 1 ? t('home.missingOne') : t('home.missingMany', { count: missing })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: {
     borderRadius: radius.xl,
     backgroundColor: colors.surface,
@@ -180,4 +222,15 @@ const styles = StyleSheet.create({
   invWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   invBar: { width: 48 },
   invText: { fontFamily: fonts.semibold, fontSize: 11.5, color: colors.inkSoft },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.bg,
+    borderRadius: radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  infoText: { flex: 1, fontFamily: fonts.semibold, fontSize: 12.5, color: colors.ink },
+  missingText: { fontFamily: fonts.medium, fontSize: 11, color: colors.muted, flexShrink: 0, maxWidth: '48%' },
 });

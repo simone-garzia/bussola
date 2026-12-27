@@ -130,6 +130,21 @@ export function googleMapsSearchUrl(query: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
+/**
+ * Link Google Maps per un percorso con più tappe (fino a 9 punti intermedi).
+ * Gratuito, senza API key; apre l'app o il sito con l'itinerario pronto.
+ */
+export function googleMapsRouteUrl(points: Pick<GeoPoint, 'lat' | 'lng'>[], mode: TravelMode = 'walking'): string | null {
+  if (!points.length) return null;
+  if (points.length === 1) return googleMapsPlaceUrl(points[0]);
+  const origin = points[0];
+  const destination = points[points.length - 1];
+  const middle = points.slice(1, -1).slice(0, 9);
+  let url = `https://www.google.com/maps/dir/?api=1&origin=${coords(origin)}&destination=${coords(destination)}&travelmode=${mode}`;
+  if (middle.length) url += `&waypoints=${encodeURIComponent(middle.map(coords).join('|'))}`;
+  return url;
+}
+
 /** Link Apple Maps per un itinerario (utile su iPhone). */
 export function appleMapsDirectionsUrl(
   origin: Pick<GeoPoint, 'lat' | 'lng'> | null | undefined,
@@ -156,8 +171,7 @@ export function findTripBase(trip: Pick<Trip, 'sections'>): GeoPoint | null {
   return null;
 }
 
-/** Etichetta compatta di una tratta: «~ 1,8 km · 22 min a piedi» (oltre 30 km solo la distanza). */
-export function formatRouteEstimate(
+/** Etichetta compatta di una tratta: «~ 1,8 km · 22 min a piedi» (oltre 30 km solo la distanza). */export function formatRouteEstimate(
   estimate: { distanceMeters: number; durationSeconds: number },
   mode: TravelMode = 'walking',
   locale: Locale = 'it',

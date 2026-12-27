@@ -22,12 +22,14 @@ import { AppHeader } from '@/components/AppHeader';
 import type { IoniconName } from '@/components/Button';
 import { RichText } from '@/components/RichText';
 import { checkAiHealth, sendAiMessage, type AiHealth, type AiHistoryEntry } from '@/lib/ai';
-import { confirmAction } from '@/lib/confirm';
+import { confirmAction, notify } from '@/lib/confirm';
+import { hapticSuccess } from '@/lib/haptics';
 import { useI18n } from '@/lib/i18n';
 import { clearChat, loadChat, loadServerUrl, saveChat } from '@/lib/settings';
 import { useTrips } from '@/lib/store';
 import type { TranslationKey } from '@/lib/translations';
-import { colors, fonts, layout, radius, shadow } from '@/lib/theme';
+import { fonts, layout, radius, shadow, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 interface ChatMessage {
   id: string;
@@ -65,6 +67,8 @@ function buildHistory(messages: ChatMessage[]): AiHistoryEntry[] {
 }
 
 export default function AssistantScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string }>();
   const tripId = typeof params.id === 'string' ? params.id : '';
@@ -101,10 +105,12 @@ export default function AssistantScreen() {
 }
 
 function AssistantChat({ trip, onClose }: { trip: Trip; onClose: () => void }) {
+  const { colors, dark } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { locale, t } = useI18n();
-  const { applyAiOperations } = useTrips();
+  const { applyAiOperations, aiUndo, undoAiOperations, dismissAiUndo } = useTrips();
 
   const tripRef = useRef(trip);
   useEffect(() => {
@@ -285,7 +291,7 @@ function AssistantChat({ trip, onClose }: { trip: Trip; onClose: () => void }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.column}>
           <AppHeader
@@ -307,6 +313,38 @@ function AssistantChat({ trip, onClose }: { trip: Trip; onClose: () => void }) {
               </Pressable>
             }
           />
+
+          {aiUndo && aiUndo.tripId === trip.id ? (
+            <View style={styles.undoBar} testID="assistant-undo-bar">
+              <Ionicons name="sparkles" size={15} color={colors.gold} />
+              <Text style={styles.undoText}>
+                {aiUndo.count === 1 ? t('trip.aiUndoOne') : t('trip.aiUndoApplied', { count: aiUndo.count })}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  hapticSuccess();
+                  if (undoAiOperations(trip.id)) notify(t('assistant.undoButton'), t('assistant.undone'));
+                  else notify(t('assistant.undoButton'), t('assistant.undoNone'));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('trip.aiUndoButton')}
+                testID="assistant-undo"
+                style={({ pressed }) => [styles.undoBtn, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name="arrow-undo-outline" size={14} color={colors.primary} />
+                <Text style={styles.undoBtnText}>{t('trip.aiUndoButton')}</Text>
+              </Pressable>
+              <Pressable
+                onPress={dismissAiUndo}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.close')}
+                hitSlop={8}
+                style={({ pressed }) => [styles.undoClose, pressed && { opacity: 0.6 }]}
+              >
+                <Ionicons name="close" size={16} color={colors.muted} />
+              </Pressable>
+            </View>
+          ) : null}
 
           <View style={styles.statusRow}>
             <Pressable
@@ -460,7 +498,7 @@ function AssistantChat({ trip, onClose }: { trip: Trip; onClose: () => void }) {
                 value={input}
                 onChangeText={setInput}
                 placeholder={t('assistant.inputPlaceholder')}
-                placeholderTextColor="#98A3A6"
+                placeholderTextColor={colors.muted}
                 style={[styles.input, webNoOutline]}
                 multiline
                 maxLength={1000}
@@ -483,7 +521,7 @@ function AssistantChat({ trip, onClose }: { trip: Trip; onClose: () => void }) {
                   pressed && canSend && { opacity: 0.85, transform: [{ scale: 0.96 }] },
                 ]}
               >
-                <Ionicons name="arrow-up" size={21} color={colors.white} />
+                <Ionicons name="arrow-up" size={21} color={colors.onPrimary} />
               </Pressable>
             </View>
             <Text style={styles.disclaimer}>{t('assistant.disclaimer')}</Text>
@@ -496,7 +534,8 @@ function AssistantChat({ trip, onClose }: { trip: Trip; onClose: () => void }) {
 
 const webNoOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : null) as TextStyle | null;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   centered: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24 },
@@ -514,6 +553,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  undoBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: layout.gutter,
+    marginBottom: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+    backgroundColor: colors.goldSoft,
+  },
+  undoText: { flex: 1, fontFamily: fonts.medium, fontSize: 12.5, color: colors.ink },
+  undoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 34,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+  },
+  undoBtnText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.primary },
+  undoClose: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -591,7 +653,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  userText: { fontFamily: fonts.regular, fontSize: 14.5, lineHeight: 21, color: colors.white },
+  userText: { fontFamily: fonts.regular, fontSize: 14.5, lineHeight: 21, color: colors.bg },
   assistantRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
   avatar: {
     width: 30,
@@ -674,7 +736,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...shadow.fab,
   },
-  sendButtonDisabled: { backgroundColor: '#C9BFB1', shadowOpacity: 0, elevation: 0 },
+  sendButtonDisabled: { backgroundColor: colors.lineStrong, shadowOpacity: 0, elevation: 0 },
   disclaimer: {
     fontFamily: fonts.regular,
     fontSize: 11,

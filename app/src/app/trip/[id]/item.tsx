@@ -47,9 +47,12 @@ import { confirmAction, notify } from '@/lib/confirm';
 import { useI18n } from '@/lib/i18n';
 import { notificationsSupported, requestNotificationPermission } from '@/lib/notifications';
 import { useTrips } from '@/lib/store';
-import { colors, fonts, layout, radius } from '@/lib/theme';
+import { fonts, layout, radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 export default function ItemScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string; sectionId?: string; itemId?: string }>();
   const tripId = typeof params.id === 'string' ? params.id : '';
@@ -112,6 +115,8 @@ interface ItemFormProps {
 }
 
 function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { locale, t } = useI18n();
@@ -380,7 +385,7 @@ function ItemForm({ trip, section, item, onClose }: ItemFormProps) {
                   style={({ pressed }) => [styles.doneRow, pressed && { opacity: 0.75 }]}
                 >
                   <View style={[styles.checkbox, done && styles.checkboxDone]}>
-                    {done ? <Ionicons name="checkmark" size={18} color={colors.white} /> : null}
+                    {done ? <Ionicons name="checkmark" size={18} color={colors.bg} /> : null}
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.doneTitle}>{t('itemForm.doneTitle')}</Text>
@@ -676,6 +681,8 @@ function FieldRows({
   values: Record<string, string>;
   onChange: (key: string, value: string) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const rows: React.ReactNode[] = [];
   let index = 0;
   while (index < fields.length) {
@@ -726,7 +733,8 @@ function FieldRows({
   return <View style={styles.fieldsGap}>{rows}</View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   centered: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
@@ -759,7 +767,7 @@ const styles = StyleSheet.create({
   },
   reminderPillSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
   reminderPillText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.inkSoft },
-  reminderPillTextSelected: { color: colors.white },
+  reminderPillTextSelected: { color: colors.bg },
   customReminderRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   customReminderValue: { width: 96 },
   customReminderUnitWrap: { flex: 1, gap: 6 },
@@ -797,7 +805,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1.8,
     borderColor: colors.lineStrong,
-    backgroundColor: colors.white,
+    backgroundColor: colors.inputBg,
     alignItems: 'center',
     justifyContent: 'center',
   },

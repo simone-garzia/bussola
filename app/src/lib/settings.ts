@@ -106,3 +106,66 @@ export async function removeChats(tripIds: string[]): Promise<void> {
     // ignora
   }
 }
+
+// --- Preferenze suggerimenti (F10) ---
+
+export type FoodStylePref = 'any' | 'local' | 'vegetarian' | 'vegan' | 'street' | 'fine';
+export type BudgetPref = 'any' | 'low' | 'mid' | 'high';
+
+export interface SuggestionPrefs {
+  foodStyle: FoodStylePref;
+  budget: BudgetPref;
+}
+
+export const DEFAULT_SUGGESTION_PREFS: SuggestionPrefs = { foodStyle: 'any', budget: 'any' };
+
+const PREFS_KEY = 'bussola.settings.prefs.v1';
+const FOOD_STYLES: FoodStylePref[] = ['any', 'local', 'vegetarian', 'vegan', 'street', 'fine'];
+const BUDGETS: BudgetPref[] = ['any', 'low', 'mid', 'high'];
+
+export function normalizeSuggestionPrefs(raw: unknown): SuggestionPrefs {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const foodStyle = FOOD_STYLES.includes(obj.foodStyle as FoodStylePref) ? (obj.foodStyle as FoodStylePref) : 'any';
+  const budget = BUDGETS.includes(obj.budget as BudgetPref) ? (obj.budget as BudgetPref) : 'any';
+  return { foodStyle, budget };
+}
+
+export async function loadSuggestionPrefs(): Promise<SuggestionPrefs> {
+  try {
+    const raw = await AsyncStorage.getItem(PREFS_KEY);
+    if (!raw) return DEFAULT_SUGGESTION_PREFS;
+    return normalizeSuggestionPrefs(JSON.parse(raw));
+  } catch {
+    return DEFAULT_SUGGESTION_PREFS;
+  }
+}
+
+export async function saveSuggestionPrefs(prefs: SuggestionPrefs): Promise<void> {
+  try {
+    await AsyncStorage.setItem(PREFS_KEY, JSON.stringify(normalizeSuggestionPrefs(prefs)));
+  } catch {
+    // preferenze non salvate: restano valide per la sessione
+  }
+}
+
+// --- Introduzione (U8) ---
+
+const ONBOARDING_KEY = 'bussola.onboarding.v1';
+
+export async function isOnboardingSeen(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(ONBOARDING_KEY)) === 'seen';
+  } catch {
+    // se non si può leggere, meglio mostrare l'introduzione una volta
+    return false;
+  }
+}
+
+export async function setOnboardingSeen(seen: boolean): Promise<void> {
+  try {
+    if (seen) await AsyncStorage.setItem(ONBOARDING_KEY, 'seen');
+    else await AsyncStorage.removeItem(ONBOARDING_KEY);
+  } catch {
+    // ignora
+  }
+}

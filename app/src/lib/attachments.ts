@@ -126,10 +126,10 @@ function nativeDir(): Directory {
 // API pubblica
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Apre il selettore di documenti e salva il file scelto nello storage dell'app. */
-export async function pickAndStoreFile(locale: Locale = 'it'): Promise<Attachment | null> {
+/** Apre il selettore di documenti (o immagini, con `mimeFilter`) e salva il file scelto nello storage dell'app. */
+export async function pickAndStoreFile(locale: Locale = 'it', mimeFilter: string = '*/*'): Promise<Attachment | null> {
   const result = await DocumentPicker.getDocumentAsync({
-    type: '*/*',
+    type: mimeFilter,
     copyToCacheDirectory: true,
     multiple: false,
   });

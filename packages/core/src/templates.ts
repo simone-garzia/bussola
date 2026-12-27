@@ -90,6 +90,8 @@ export const SECTION_TEMPLATES: Record<SectionType, SectionTemplate> = {
       { key: 'place', label: 'Dove', placeholder: 'es. Trastevere, Roma', half: true },
       { key: 'area', label: 'Zona', placeholder: 'es. vicino al Colosseo', half: true },
       { key: 'price', label: 'Prezzo indicativo', placeholder: 'es. 15–20 €', half: true },
+      { key: 'date', label: 'Data (facoltativa)', placeholder: 'AAAA-MM-GG', keyboard: 'numbers-and-punctuation', half: true },
+      { key: 'time', label: 'Ora (facoltativa)', placeholder: 'es. 20:30', half: true },
       { key: 'tip', label: 'Consiglio', placeholder: 'es. prenotare la sera, provare la versione classica', long: true },
     ],
   },
@@ -148,7 +150,10 @@ export const SECTION_TEMPLATES: Record<SectionType, SectionTemplate> = {
     itemPlaceholder: 'Titolo elemento',
     addLabel: 'Aggiungi elemento',
     accent: '#E8E4DC',
-    fields: [],
+    fields: [
+      { key: 'date', label: 'Data (facoltativa)', placeholder: 'AAAA-MM-GG', keyboard: 'numbers-and-punctuation', half: true },
+      { key: 'time', label: 'Ora (facoltativa)', placeholder: 'es. 10:00', half: true },
+    ],
   },
 };
 
@@ -226,6 +231,8 @@ const TEMPLATE_TEXT_EN: Record<SectionType, TemplateTextEn> = {
       place: { label: 'Where', placeholder: 'e.g. Trastevere, Rome' },
       area: { label: 'Area', placeholder: 'e.g. near the Colosseum' },
       price: { label: 'Approx. price', placeholder: 'e.g. €15–20' },
+      date: { label: 'Date (optional)', placeholder: 'YYYY-MM-DD' },
+      time: { label: 'Time (optional)', placeholder: 'e.g. 20:30' },
       tip: { label: 'Tip', placeholder: 'e.g. book for dinner, try the classic version' },
     },
   },
@@ -271,7 +278,10 @@ const TEMPLATE_TEXT_EN: Record<SectionType, TemplateTextEn> = {
     itemLabel: 'Item',
     itemPlaceholder: 'Item title',
     addLabel: 'Add item',
-    fields: {},
+    fields: {
+      date: { label: 'Date (optional)', placeholder: 'YYYY-MM-DD' },
+      time: { label: 'Time (optional)', placeholder: 'e.g. 10:00' },
+    },
   },
 };
 

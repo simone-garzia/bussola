@@ -8,7 +8,37 @@ import {
   SECTION_TEMPLATES,
   isDefaultSectionTitle,
 } from './templates';
-import type { Attachment, GeoPoint, GeoSource, Item, ItemReminder, Section, SectionType, Trip } from './types';
+import type { Attachment, Expense, ExpenseCategory, GeoPoint, GeoSource, Item, ItemReminder, Section, SectionType, Trip } from './types';
+
+const EXPENSE_CATEGORIES: ExpenseCategory[] = ['food', 'transport', 'lodging', 'activities', 'shopping', 'other'];
+
+/** Normalizza le spese registrate: importi finiti positivi, categorie note, date ISO valide. */
+export function sanitizeExpenses(raw: unknown, max = 500): Expense[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Expense[] = [];
+  for (const entry of raw) {
+    if (out.length >= max) break;
+    if (!isRecord(entry)) continue;
+    const title = clampText(entry.title, 120).trim();
+    const amount = typeof entry.amount === 'number' ? entry.amount : Number(entry.amount);
+    if (!title || !Number.isFinite(amount) || amount <= 0) continue;
+    const category = typeof entry.category === 'string' && (EXPENSE_CATEGORIES as string[]).includes(entry.category)
+      ? (entry.category as ExpenseCategory)
+      : 'other';
+    const expense: Expense = {
+      id: clampText(entry.id, 80).trim() || newId('exp'),
+      title,
+      amount: Math.round(amount * 100) / 100,
+      category,
+      createdAt: clampText(entry.createdAt, 40) || new Date().toISOString(),
+    };
+    if (typeof entry.date === 'string' && isValidISODate(entry.date)) expense.date = entry.date;
+    const notes = clampText(entry.notes, 500).trim();
+    if (notes) expense.notes = notes;
+    out.push(expense);
+  }
+  return out;
+}
 
 /**
  * Funzioni di normalizzazione difensive: accettano dati sconosciuti
@@ -143,6 +173,7 @@ export function sanitizeItem(raw: unknown, now: string = new Date().toISOString(
   if (reminder) item.reminder = reminder;
   const catalogId = clampText(raw.catalogId, 80).trim();
   if (catalogId) item.catalogId = catalogId;
+  if (raw.ai === true) item.ai = true;
   return item;
 }
 
@@ -214,6 +245,9 @@ export function sanitizeTrip(raw: unknown, now: string = new Date().toISOString(
   }
 
   const color = typeof raw.color === 'string' && COVER_COLORS.some((c) => c.id === raw.color) ? raw.color : DEFAULT_COLOR;
+  const travelersRaw = Number(raw.travelers);
+  const travelers = Number.isFinite(travelersRaw) ? Math.min(20, Math.max(1, Math.round(travelersRaw))) : 1;
+  const expenses = sanitizeExpenses(raw.expenses);
   return {
     id,
     name,
@@ -223,6 +257,8 @@ export function sanitizeTrip(raw: unknown, now: string = new Date().toISOString(
     startDate,
     endDate,
     notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 8000) : '',
+    travelers,
+    expenses,
     sections,
     createdAt: clampText(raw.createdAt, 40) || now,
     updatedAt: clampText(raw.updatedAt, 40) || now,

@@ -6,12 +6,13 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env --import tsx src/main.ts",
     "dev": "node --env-file-if-exists=.env --watch --import tsx src/main.ts",
-    "test": "node --import tsx --test src/demo.test.ts src/ai.test.ts src/http.test.ts src/features.test.ts",
+    "test": "node --import tsx --test src/demo.test.ts src/ai.test.ts src/http.test.ts src/features.test.ts src/extras.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@bussola/core": "*",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

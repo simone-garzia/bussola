@@ -1,14 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { motion, radius, typography, fonts, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 import type { IoniconName } from './Button';
-import { colors, fonts, radius, type } from '@/lib/theme';
 
+/** Barra di avanzamento animata (150–300 ms) quando il valore cambia (U3/U4). */
 export function ProgressBar({
   value,
-  color = colors.teal,
-  trackColor = colors.bgDeep,
+  color,
+  trackColor,
   height = 8,
   style,
 }: {
@@ -18,34 +20,60 @@ export function ProgressBar({
   height?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const pct = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+  const [anim] = useState(() => new Animated.Value(pct));
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: pct,
+      duration: motion.slow,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [anim, pct]);
+  const width = anim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   return (
-    <View style={[{ height, borderRadius: height / 2, backgroundColor: trackColor, overflow: 'hidden' }, style]}>
-      <View style={{ width: `${Math.round(pct * 100)}%`, height: '100%', borderRadius: height / 2, backgroundColor: color }} />
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(pct * 100) }}
+      style={[{ height, borderRadius: height / 2, backgroundColor: trackColor ?? colors.bgDeep, overflow: 'hidden' }, style]}
+    >
+      <Animated.View
+        style={{ width, height: '100%', borderRadius: height / 2, backgroundColor: color ?? colors.teal }}
+      />
     </View>
   );
 }
 
-const BANNER_TONES = {
-  info: { bg: colors.tealSoft, fg: colors.teal, icon: 'information-circle' },
-  success: { bg: colors.successSoft, fg: colors.success, icon: 'checkmark-circle' },
-  warning: { bg: colors.goldSoft, fg: '#8A5E0C', icon: 'alert-circle' },
-  danger: { bg: colors.dangerSoft, fg: colors.danger, icon: 'warning' },
-} as const;
+const BANNER_ICONS: Record<'info' | 'success' | 'warning' | 'danger', IoniconName> = {
+  info: 'information-circle',
+  success: 'checkmark-circle',
+  warning: 'alert-circle',
+  danger: 'warning',
+};
 
 export function Banner({
   tone = 'info',
   message,
   style,
 }: {
-  tone?: keyof typeof BANNER_TONES;
+  tone?: 'info' | 'success' | 'warning' | 'danger';
   message: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const palette = BANNER_TONES[tone];
+  const { colors, type } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const tones = {
+    info: { bg: colors.tealSoft, fg: colors.teal },
+    success: { bg: colors.successSoft, fg: colors.success },
+    warning: { bg: colors.goldSoft, fg: colors.gold },
+    danger: { bg: colors.dangerSoft, fg: colors.danger },
+  } as const;
+  const palette = tones[tone];
   return (
-    <View style={[styles.banner, { backgroundColor: palette.bg }, style]} accessibilityRole="alert">
-      <Ionicons name={palette.icon as IoniconName} size={18} color={palette.fg} style={styles.bannerIcon} />
+    <View style={[styles.banner, { backgroundColor: palette.bg }, style]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Ionicons name={BANNER_ICONS[tone]} size={18} color={palette.fg} style={styles.bannerIcon} />
       <Text style={[styles.bannerText, { color: palette.fg }]}>{message}</Text>
     </View>
   );
@@ -62,10 +90,14 @@ export function SectionTitle({
   right?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { type } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.sectionTitleRow, style]}>
       <View style={{ flex: 1 }}>
-        <Text style={type.label}>{title}</Text>
+        <Text style={type.label} accessibilityRole="header">
+          {title}
+        </Text>
         {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
       </View>
       {right}
@@ -73,31 +105,34 @@ export function SectionTitle({
   );
 }
 
-const styles = StyleSheet.create({
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    borderRadius: radius.md,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    gap: 8,
-  },
-  bannerIcon: { marginTop: 1 },
-  bannerText: {
-    flex: 1,
-    fontFamily: fonts.medium,
-    fontSize: 13.5,
-    lineHeight: 19,
-  },
-  sectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  sectionSubtitle: {
-    ...type.small,
-    color: colors.muted,
-    marginTop: 3,
-  },
-});
+const createStyles = (colors: Palette) => {
+  const type = typography(colors);
+  return StyleSheet.create({
+    banner: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      borderRadius: radius.md,
+      paddingHorizontal: 13,
+      paddingVertical: 11,
+      gap: 8,
+    },
+    bannerIcon: { marginTop: 1 },
+    bannerText: {
+      flex: 1,
+      fontFamily: fonts.medium,
+      fontSize: 13.5,
+      lineHeight: 19,
+    },
+    sectionTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    sectionSubtitle: {
+      ...type.small,
+      color: colors.muted,
+      marginTop: 3,
+    },
+  });
+};

@@ -20,16 +20,47 @@ import { TextField } from '@/components/Field';
 import { Banner, SectionTitle } from '@/components/ProgressBar';
 import { checkAiHealth } from '@/lib/ai';
 import { exportBackup, importBackupFromFile } from '@/lib/backup';
-import { confirmAction } from '@/lib/confirm';
+import { confirmAction, notify } from '@/lib/confirm';
+import { hapticSelection } from '@/lib/haptics';
 import { useI18n } from '@/lib/i18n';
 import {
+  DEFAULT_SUGGESTION_PREFS,
   defaultServerUrl,
   loadServerUrl,
+  loadSuggestionPrefs,
   normalizeServerUrl,
   saveServerUrl,
+  saveSuggestionPrefs,
+  setOnboardingSeen,
+  type BudgetPref,
+  type FoodStylePref,
+  type SuggestionPrefs,
 } from '@/lib/settings';
 import { useTrips } from '@/lib/store';
-import { colors, fonts, layout, radius } from '@/lib/theme';
+import { fonts, layout, radius, type Palette, type ThemeMode } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
+
+const THEME_OPTIONS: { id: ThemeMode; icon: 'phone-portrait-outline' | 'sunny-outline' | 'moon-outline'; key: 'settings.themeSystem' | 'settings.themeLight' | 'settings.themeDark' }[] = [
+  { id: 'system', icon: 'phone-portrait-outline', key: 'settings.themeSystem' },
+  { id: 'light', icon: 'sunny-outline', key: 'settings.themeLight' },
+  { id: 'dark', icon: 'moon-outline', key: 'settings.themeDark' },
+];
+
+const FOOD_STYLES: { id: FoodStylePref; key: 'settings.foodStyle.any' | 'settings.foodStyle.local' | 'settings.foodStyle.vegetarian' | 'settings.foodStyle.vegan' | 'settings.foodStyle.street' | 'settings.foodStyle.fine' }[] = [
+  { id: 'any', key: 'settings.foodStyle.any' },
+  { id: 'local', key: 'settings.foodStyle.local' },
+  { id: 'vegetarian', key: 'settings.foodStyle.vegetarian' },
+  { id: 'vegan', key: 'settings.foodStyle.vegan' },
+  { id: 'street', key: 'settings.foodStyle.street' },
+  { id: 'fine', key: 'settings.foodStyle.fine' },
+];
+
+const BUDGETS: { id: BudgetPref; key: 'settings.budget.any' | 'settings.budget.low' | 'settings.budget.mid' | 'settings.budget.high' }[] = [
+  { id: 'any', key: 'settings.budget.any' },
+  { id: 'low', key: 'settings.budget.low' },
+  { id: 'mid', key: 'settings.budget.mid' },
+  { id: 'high', key: 'settings.budget.high' },
+];
 
 type CheckState =
   | { state: 'idle' }
@@ -41,10 +72,45 @@ type CheckState =
 type Notice = { tone: 'success' | 'danger' | 'warning' | 'info'; message: string } | null;
 
 export default function SettingsScreen() {
+  const { colors, mode: themeMode, setMode: setThemeMode } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { locale, setLocale, t } = useI18n();
   const { trips, loadDemoTrip, replaceTrips, resetAll } = useTrips();
+  const [prefs, setPrefs] = useState<SuggestionPrefs>(DEFAULT_SUGGESTION_PREFS);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadSuggestionPrefs().then((stored) => {
+      if (!cancelled) setPrefs(stored);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const updatePrefs = (patch: Partial<SuggestionPrefs>) => {
+    hapticSelection();
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      void saveSuggestionPrefs(next);
+      return next;
+    });
+  };
+
+  const handleTheme = (next: ThemeMode) => {
+    if (next === themeMode) return;
+    hapticSelection();
+    setThemeMode(next);
+  };
+
+  const handleReplayOnboarding = async () => {
+    await setOnboardingSeen(false);
+    notify(t('settings.onboardingTitle'), t('settings.onboardingSubtitle'));
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/');
+  };
 
   const [serverUrl, setServerUrl] = useState('');
   const [savedUrl, setSavedUrl] = useState('');
@@ -318,6 +384,39 @@ export default function SettingsScreen() {
               </View>
             </View>
 
+            {/* ── Aspetto (tema) ────────────────────────────────────────── */}
+            <View style={styles.card}>
+              <SectionTitle title={t('settings.themeTitle')} subtitle={t('settings.themeSubtitle')} />
+              <View style={styles.themeRow} accessibilityRole="radiogroup">
+                {THEME_OPTIONS.map((option) => {
+                  const selected = themeMode === option.id;
+                  const label = t(option.key);
+                  return (
+                    <Pressable
+                      key={option.id}
+                      onPress={() => handleTheme(option.id)}
+                      testID={`theme-${option.id}`}
+                      accessibilityRole="radio"
+                      accessibilityLabel={t('settings.themeAria', { name: label })}
+                      accessibilityState={{ selected, checked: selected }}
+                      style={({ pressed }) => [
+                        styles.themeOption,
+                        selected && styles.themeOptionSelected,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Ionicons
+                        name={option.icon}
+                        size={20}
+                        color={selected ? colors.primary : colors.inkSoft}
+                      />
+                      <Text style={[styles.themeLabel, selected && { color: colors.ink }]}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
             {/* ── Assistente AI ─────────────────────────────────────────── */}
             <View style={styles.card}>
               <SectionTitle title={t('settings.aiTitle')} subtitle={t('settings.aiSubtitle')} />
@@ -385,6 +484,59 @@ export default function SettingsScreen() {
               <View style={styles.tipBox}>
                 <Ionicons name="key-outline" size={17} color={colors.inkSoft} style={{ marginTop: 1 }} />
                 <Text style={styles.tipText}>{t('settings.tip')}</Text>
+              </View>
+            </View>
+
+            {/* ── Preferenze suggerimenti (F10) ─────────────────────────── */}
+            <View style={styles.card}>
+              <SectionTitle title={t('settings.prefsTitle')} subtitle={t('settings.prefsSubtitle')} />
+              <Text style={styles.prefGroupLabel}>{t('settings.foodStyleLabel')}</Text>
+              <View style={styles.prefWrap}>
+                {FOOD_STYLES.map((style) => {
+                  const selected = prefs.foodStyle === style.id;
+                  const label = t(style.key);
+                  return (
+                    <Pressable
+                      key={style.id}
+                      onPress={() => updatePrefs({ foodStyle: style.id })}
+                      testID={`food-style-${style.id}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected, checked: selected }}
+                      accessibilityLabel={`${t('settings.foodStyleLabel')}: ${label}`}
+                      style={({ pressed }) => [
+                        styles.prefPill,
+                        selected && styles.prefPillSelected,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Text style={[styles.prefPillText, selected && styles.prefPillTextSelected]}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.prefGroupLabel}>{t('settings.budgetLabel')}</Text>
+              <View style={styles.prefWrap}>
+                {BUDGETS.map((budget) => {
+                  const selected = prefs.budget === budget.id;
+                  const label = t(budget.key);
+                  return (
+                    <Pressable
+                      key={budget.id}
+                      onPress={() => updatePrefs({ budget: budget.id })}
+                      testID={`budget-pref-${budget.id}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected, checked: selected }}
+                      accessibilityLabel={`${t('settings.budgetLabel')}: ${label}`}
+                      style={({ pressed }) => [
+                        styles.prefPill,
+                        selected && styles.prefPillSelected,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Text style={[styles.prefPillText, selected && styles.prefPillTextSelected]}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
 
@@ -459,6 +611,21 @@ export default function SettingsScreen() {
               />
             </View>
 
+            {/* ── Introduzione ──────────────────────────────────────────── */}
+            <View style={styles.card}>
+              <SectionTitle title={t('settings.onboardingTitle')} subtitle={t('settings.onboardingSubtitle')} />
+              <Button
+                title={t('settings.onboardingButton')}
+                icon="book-outline"
+                variant="secondary"
+                fullWidth
+                onPress={() => {
+                  void handleReplayOnboarding();
+                }}
+                testID="replay-onboarding"
+              />
+            </View>
+
             {/* ── Zona pericolosa ───────────────────────────────────────── */}
             <View style={styles.card}>
               <SectionTitle title={t('settings.dangerTitle')} subtitle={t('settings.dangerSubtitle')} />
@@ -487,7 +654,8 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   column: { flex: 1, width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' },
@@ -517,8 +685,40 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.line,
-    backgroundColor: colors.white,
+    backgroundColor: colors.inputBg,
   },
+  themeRow: { flexDirection: 'row', gap: 9 },
+  themeOption: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    minHeight: 64,
+    paddingHorizontal: 6,
+    paddingVertical: 9,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    backgroundColor: colors.inputBg,
+  },
+  themeOptionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  themeLabel: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.inkSoft },
+  prefGroupLabel: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.inkSoft, marginTop: 2 },
+  prefWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  prefPill: {
+    minHeight: 40,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.inputBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prefPillSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
+  prefPillText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.inkSoft },
+  prefPillTextSelected: { color: colors.bg },
   langOptionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   radioOuter: {
     width: 20,

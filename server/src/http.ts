@@ -7,6 +7,7 @@ import { effectiveMode, type ServerConfig } from './config';
 import { handleGeoRoute, handleGeoSearch, type GeoDeps } from './geo';
 import { handleBookingImport } from './import';
 import { handleSuggestFood, handleSuggestStays } from './suggest';
+import { handleWeather } from './weather';
 
 export interface ApiServerDeps extends ChatDeps {
   log?: (line: string) => void;
@@ -16,7 +17,7 @@ export interface ApiServerDeps extends ChatDeps {
 }
 
 const CHAT_BODY_BYTES = 512 * 1024;
-const IMPORT_BODY_BYTES = 12 * 1024 * 1024;
+const IMPORT_BODY_BYTES = 16 * 1024 * 1024;
 const SUGGEST_BODY_BYTES = 32 * 1024;
 
 function readBody(req: IncomingMessage, maxBytes: number, tooLargeMessage: string): Promise<Buffer> {
@@ -153,6 +154,19 @@ export function createApiServer(config: ServerConfig, deps: ApiServerDeps = {}):
         return;
       }
 
+      if (method === 'GET' && path === '/api/weather') {
+        const response = await handleWeather(
+          config,
+          {
+            destination: url.searchParams.get('destination') ?? undefined,
+            lang: url.searchParams.get('lang') ?? undefined,
+          },
+          geoDeps,
+        );
+        send(200, response);
+        return;
+      }
+
       if (method === 'POST' && path === '/api/suggest/food') {
         const body = await readJson(req, SUGGEST_BODY_BYTES, 'La richiesta è troppo grande (massimo 32 KB).');
         const response = await handleSuggestFood(config, body, geoDeps);
@@ -171,7 +185,7 @@ export function createApiServer(config: ServerConfig, deps: ApiServerDeps = {}):
         const body = await readJson(
           req,
           IMPORT_BODY_BYTES,
-          'La richiesta è troppo grande (massimo 12 MB: PDF fino a 10 MB in base64).',
+          'La richiesta è troppo grande (massimo 16 MB: PDF fino a 10 MB o foto fino a 8 MB in base64).',
         );
         const response = await handleBookingImport(config, body, { fetchImpl: deps.fetchImpl });
         send(200, response);
@@ -188,6 +202,7 @@ export function createApiServer(config: ServerConfig, deps: ApiServerDeps = {}):
             geoRoute: 'GET /api/geo/route?from=lat,lng&to=lat,lng&mode=',
             suggestFood: 'POST /api/suggest/food',
             suggestStays: 'POST /api/suggest/stays',
+            weather: 'GET /api/weather?destination=&lang=',
             importBooking: 'POST /api/import/booking',
           },
         });

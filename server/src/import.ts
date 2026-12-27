@@ -4,6 +4,7 @@ import type { ProviderFetch } from './ai';
 import { RequestError } from './chat';
 import { DEFAULT_GEO_USER_AGENT, type ServerConfig } from './config';
 import { callAiJson } from './llm';
+import { recognizeImageText } from './ocr';
 import { extractPdfText } from './pdf';
 
 /**
@@ -18,6 +19,8 @@ export interface BookingImportDeps {
   fetchImpl?: ProviderFetch;
   /** Iniettabile nei test per evitare pdfjs-dist. */
   extractPdf?: (data: Uint8Array) => Promise<string>;
+  /** OCR di foto/screenshot (iniettabile nei test per evitare tesseract.js). */
+  extractImage?: (data: Uint8Array, mimeType: string, locale: Locale) => Promise<string>;
 }
 
 export interface BookingImportResponse {
@@ -28,11 +31,13 @@ export interface BookingImportResponse {
 }
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_TEXT_CHARS = 12000;
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp', 'image/gif', 'image/tiff'];
 const URL_TIMEOUT_MS = 8000;
 const ALLOWED_FIELDS = ['place', 'type', 'address', 'date', 'time', 'price', 'confirmation', 'link'] as const;
 
-function msg(locale: Locale, key: 'badRequest' | 'missingSource' | 'pdfNoText' | 'pdfInvalid' | 'urlNotAllowed' | 'urlUnreachable' | 'tooLarge'): string {
+function msg(locale: Locale, key: 'badRequest' | 'missingSource' | 'pdfNoText' | 'pdfInvalid' | 'urlNotAllowed' | 'urlUnreachable' | 'tooLarge' | 'imageTooLarge' | 'imageInvalid' | 'imageNoText'): string {
   const table = {
     badRequest: { it: 'Corpo della richiesta non valido.', en: 'Invalid request body.' },
     missingSource: {
@@ -58,6 +63,18 @@ function msg(locale: Locale, key: 'badRequest' | 'missingSource' | 'pdfNoText' |
     tooLarge: {
       it: 'Il PDF è troppo grande per l’import automatico (massimo 10 MB). Allega il file e compila i campi a mano.',
       en: 'The PDF is too large for automatic import (max 10 MB). Attach the file and fill in the fields manually.',
+    },
+    imageTooLarge: {
+      it: 'La foto è troppo grande per l’import automatico (massimo 8 MB). Usa una foto più piccola o incolla il testo.',
+      en: 'The photo is too large for automatic import (max 8 MB). Use a smaller photo or paste the text.',
+    },
+    imageInvalid: {
+      it: 'Non riesco a leggere questa immagine. Prova con una foto JPG o PNG, oppure incolla il testo.',
+      en: 'I cannot read this image. Try a JPG or PNG photo, or paste the text.',
+    },
+    imageNoText: {
+      it: 'Non ho trovato testo leggibile nella foto (OCR). Scatta una foto più nitida e luminosa, oppure incolla il testo della prenotazione.',
+      en: 'No readable text found in the photo (OCR). Take a sharper, brighter photo or paste the booking text.',
     },
   } as const;
   return table[key][locale];
@@ -299,12 +316,27 @@ export async function handleBookingImport(
   const locale = normalizeLocale(rawBody.locale);
   const filename = typeof rawBody.filename === 'string' ? rawBody.filename.trim().slice(0, 160) : undefined;
   const pdfBase64 = typeof rawBody.pdfBase64 === 'string' ? rawBody.pdfBase64.trim() : '';
+  const imageBase64 = typeof rawBody.imageBase64 === 'string' ? rawBody.imageBase64.trim() : '';
   const pastedText = typeof rawBody.text === 'string' ? rawBody.text.trim() : '';
   const url = typeof rawBody.url === 'string' ? rawBody.url.trim() : '';
-  if (!pdfBase64 && !pastedText && !url) throw new RequestError(msg(locale, 'missingSource'), 400, 'missing_source');
+  if (!pdfBase64 && !imageBase64 && !pastedText && !url) throw new RequestError(msg(locale, 'missingSource'), 400, 'missing_source');
 
   let text = '';
-  if (pdfBase64) {
+  if (imageBase64) {
+    const mimeRaw = typeof rawBody.mimeType === 'string' ? rawBody.mimeType.toLowerCase().split(';')[0].trim() : 'image/jpeg';
+    const mimeType = IMAGE_MIME_TYPES.includes(mimeRaw) ? mimeRaw : 'image/jpeg';
+    const cleaned = imageBase64.replace(/^data:image\/[a-z0-9.+-]+;base64,/i, '').replace(/\s+/g, '');
+    const buffer = Buffer.from(cleaned, 'base64');
+    if (buffer.length === 0) throw new RequestError(msg(locale, 'imageInvalid'), 422, 'image_invalid');
+    if (buffer.length > MAX_IMAGE_BYTES) throw new RequestError(msg(locale, 'imageTooLarge'), 413, 'image_too_large');
+    const extract = deps.extractImage ?? ((data: Uint8Array, mime: string, lang: Locale) => recognizeImageText(data, lang === 'en' ? 'en' : 'it'));
+    try {
+      text = await extract(new Uint8Array(buffer), mimeType, locale);
+    } catch {
+      throw new RequestError(msg(locale, 'imageInvalid'), 422, 'image_invalid');
+    }
+    if (!text.trim()) throw new RequestError(msg(locale, 'imageNoText'), 422, 'image_no_text');
+  } else if (pdfBase64) {
     const cleaned = pdfBase64.replace(/^data:application\/pdf;base64,/i, '').replace(/\s+/g, '');
     const buffer = Buffer.from(cleaned, 'base64');
     if (buffer.length === 0) throw new RequestError(msg(locale, 'pdfInvalid'), 422, 'pdf_invalid');

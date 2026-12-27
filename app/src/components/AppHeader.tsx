@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { IconButton, type IoniconName } from './Button';
 import { useI18n } from '@/lib/i18n';
-import { colors, fonts, spacing } from '@/lib/theme';
+import { fonts, spacing, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 interface AppHeaderProps {
   title: string;
@@ -16,6 +17,8 @@ interface AppHeaderProps {
 
 /** Intestazione per schermate modali: pulsante chiudi + titolo + azione a destra. */
 export function AppHeader({ title, subtitle, onClose, closeIcon = 'close', closeLabel, right }: AppHeaderProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { t } = useI18n();
   const label = closeLabel ?? t('common.close');
   return (
@@ -38,7 +41,8 @@ export function AppHeader({ title, subtitle, onClose, closeIcon = 'close', close
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',

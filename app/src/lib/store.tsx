@@ -7,13 +7,17 @@ import {
   createSection,
   createTrip as buildTrip,
   isDefaultSectionTitle,
+  isValidISODate,
   newId,
   parseOperations,
   sanitizeFields,
+  sanitizeTravelers,
   sanitizeTrips,
   type AppliedOperation,
   type Attachment,
   type CreateTripInput,
+  type Expense,
+  type ExpenseCategory,
   type GeoPoint,
   type ItemPatch,
   type ItemReminder,
@@ -53,6 +57,19 @@ export interface CreateItemInput {
   catalogId?: string;
 }
 
+export interface ExpenseInput {
+  title: string;
+  amount: number;
+  category: ExpenseCategory;
+  date?: string;
+  notes?: string;
+}
+
+export interface AiUndoInfo {
+  tripId: string;
+  count: number;
+}
+
 export interface StoreApi {
   hydrated: boolean;
   trips: Trip[];
@@ -68,7 +85,15 @@ export interface StoreApi {
   updateItem(tripId: string, sectionId: string, itemId: string, patch: ItemPatch): void;
   removeItem(tripId: string, sectionId: string, itemId: string): Promise<void>;
   toggleItem(tripId: string, sectionId: string, itemId: string): void;
+  moveItem(tripId: string, sectionId: string, itemId: string, direction: -1 | 1): void;
+  addExpense(tripId: string, input: ExpenseInput): string | null;
+  updateExpense(tripId: string, expenseId: string, patch: Partial<ExpenseInput>): void;
+  removeExpense(tripId: string, expenseId: string): void;
   applyAiOperations(tripId: string, rawOperations: unknown, locale?: Locale): { applied: AppliedOperation[]; skipped: number };
+  /** Ultima applicazione AI annullabile (in memoria, per la barra «Annulla»). */
+  aiUndo: AiUndoInfo | null;
+  undoAiOperations(tripId: string): boolean;
+  dismissAiUndo(): void;
   loadDemoTrip(locale?: Locale): string;
   replaceTrips(trips: Trip[]): Promise<void>;
   resetAll(): Promise<void>;
@@ -108,7 +133,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const { locale } = useI18n();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const [aiUndo, setAiUndo] = useState<AiUndoInfo | null>(null);
   const tripsRef = useRef<Trip[]>([]);
+  const aiSnapshotsRef = useRef<Map<string, Trip>>(new Map());
 
   const commit = useCallback((next: Trip[]) => {
     tripsRef.current = next;
@@ -181,7 +208,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const updateTrip = useCallback(
     (id: string, patch: TripPatch) => {
       mutateTrip(id, (trip, now) => {
-        const next: Trip = { ...trip, ...patch, updatedAt: now };
+        const cleanPatch: TripPatch = { ...patch };
+        if (cleanPatch.travelers !== undefined) cleanPatch.travelers = sanitizeTravelers(cleanPatch.travelers);
+        const next: Trip = { ...trip, ...cleanPatch, updatedAt: now };
         if (next.startDate && next.endDate && next.endDate < next.startDate) {
           if (patch.startDate !== undefined && patch.endDate === undefined) next.endDate = next.startDate;
           else next.startDate = next.endDate;
@@ -403,19 +432,143 @@ export function TripProvider({ children }: { children: ReactNode }) {
     [mutateTrip],
   );
 
+  const moveItem = useCallback(
+    (tripId: string, sectionId: string, itemId: string, direction: -1 | 1) => {
+      mutateTrip(tripId, (trip, now) => {
+        const section = trip.sections.find((s) => s.id === sectionId);
+        if (!section) return null;
+        const index = section.items.findIndex((i) => i.id === itemId);
+        const target = index + direction;
+        if (index < 0 || target < 0 || target >= section.items.length) return null;
+        const items = section.items.slice();
+        [items[index], items[target]] = [items[target], items[index]];
+        return {
+          ...trip,
+          updatedAt: now,
+          sections: trip.sections.map((s) => (s.id === sectionId ? { ...s, items, updatedAt: now } : s)),
+        };
+      });
+    },
+    [mutateTrip],
+  );
+
+  const addExpense = useCallback(
+    (tripId: string, input: ExpenseInput): string | null => {
+      const title = input.title.trim().slice(0, 120);
+      const amount = Math.round(Number(input.amount) * 100) / 100;
+      if (!title || !Number.isFinite(amount) || amount <= 0) return null;
+      const created: Expense = {
+        id: newId('exp'),
+        title,
+        amount,
+        category: input.category,
+        createdAt: new Date().toISOString(),
+      };
+      if (input.date && isValidISODate(input.date)) created.date = input.date;
+      const notes = input.notes?.trim().slice(0, 500);
+      if (notes) created.notes = notes;
+      const updated = mutateTrip(tripId, (trip, now) => ({
+        ...trip,
+        updatedAt: now,
+        expenses: [...(trip.expenses ?? []), created].slice(-500),
+      }));
+      return updated ? created.id : null;
+    },
+    [mutateTrip],
+  );
+
+  const updateExpense = useCallback(
+    (tripId: string, expenseId: string, patch: Partial<ExpenseInput>) => {
+      mutateTrip(tripId, (trip, now) => {
+        const list = trip.expenses ?? [];
+        if (!list.some((e) => e.id === expenseId)) return null;
+        const expenses = list.map((expense) => {
+          if (expense.id !== expenseId) return expense;
+          const next: Expense = { ...expense };
+          if (patch.title !== undefined) {
+            const title = patch.title.trim().slice(0, 120);
+            if (!title) return expense;
+            next.title = title;
+          }
+          if (patch.amount !== undefined) {
+            const amount = Math.round(Number(patch.amount) * 100) / 100;
+            if (Number.isFinite(amount) && amount > 0) next.amount = amount;
+          }
+          if (patch.category !== undefined) next.category = patch.category;
+          if (patch.date !== undefined) {
+            if (patch.date && isValidISODate(patch.date)) next.date = patch.date;
+            else delete next.date;
+          }
+          if (patch.notes !== undefined) {
+            const notes = patch.notes.trim().slice(0, 500);
+            if (notes) next.notes = notes;
+            else delete next.notes;
+          }
+          return next;
+        });
+        return { ...trip, updatedAt: now, expenses };
+      });
+    },
+    [mutateTrip],
+  );
+
+  const removeExpense = useCallback(
+    (tripId: string, expenseId: string) => {
+      mutateTrip(tripId, (trip, now) => {
+        const list = trip.expenses ?? [];
+        if (!list.some((e) => e.id === expenseId)) return null;
+        return { ...trip, updatedAt: now, expenses: list.filter((e) => e.id !== expenseId) };
+      });
+    },
+    [mutateTrip],
+  );
+
   const applyAiOperations = useCallback(
     (tripId: string, rawOperations: unknown, locale: Locale = 'it'): { applied: AppliedOperation[]; skipped: number } => {
       const trip = tripsRef.current.find((t) => t.id === tripId);
       if (!trip) return { applied: [], skipped: 0 };
       const operations = parseOperations(rawOperations);
-      const result = applyOperations(trip, operations, new Date().toISOString(), locale);
+      const now = new Date().toISOString();
+      const result = applyOperations(trip, operations, now, locale);
       if (result.applied.length > 0) {
-        commit(tripsRef.current.map((t) => (t.id === tripId ? result.trip : t)));
+        // Etichetta «AI» sugli elementi creati o modificati in questa operazione (F10).
+        const marked: Trip = {
+          ...result.trip,
+          sections: result.trip.sections.map((section) => ({
+            ...section,
+            items: section.items.map((item) => (item.updatedAt === now ? { ...item, ai: true } : item)),
+          })),
+        };
+        aiSnapshotsRef.current.set(tripId, trip);
+        setAiUndo({ tripId, count: result.applied.length });
+        commit(tripsRef.current.map((t) => (t.id === tripId ? marked : t)));
       }
       return { applied: result.applied, skipped: result.skipped.length };
     },
     [commit],
   );
+
+  const undoAiOperations = useCallback(
+    (tripId: string): boolean => {
+      const snapshot = aiSnapshotsRef.current.get(tripId);
+      if (!snapshot) return false;
+      aiSnapshotsRef.current.delete(tripId);
+      const current = tripsRef.current.find((t) => t.id === tripId);
+      if (!current) {
+        setAiUndo(null);
+        return false;
+      }
+      const restored: Trip = { ...snapshot, updatedAt: new Date().toISOString() };
+      commit(tripsRef.current.map((t) => (t.id === tripId ? restored : t)));
+      setAiUndo(null);
+      return true;
+    },
+    [commit],
+  );
+
+  const dismissAiUndo = useCallback(() => {
+    setAiUndo(null);
+  }, []);
 
   const loadDemoTrip = useCallback(
     (locale: Locale = 'it'): string => {
@@ -466,7 +619,14 @@ export function TripProvider({ children }: { children: ReactNode }) {
       updateItem,
       removeItem,
       toggleItem,
+      moveItem,
+      addExpense,
+      updateExpense,
+      removeExpense,
       applyAiOperations,
+      aiUndo,
+      undoAiOperations,
+      dismissAiUndo,
       loadDemoTrip,
       replaceTrips,
       resetAll,
@@ -486,7 +646,14 @@ export function TripProvider({ children }: { children: ReactNode }) {
       updateItem,
       removeItem,
       toggleItem,
+      moveItem,
+      addExpense,
+      updateExpense,
+      removeExpense,
       applyAiOperations,
+      aiUndo,
+      undoAiOperations,
+      dismissAiUndo,
       loadDemoTrip,
       replaceTrips,
       resetAll,

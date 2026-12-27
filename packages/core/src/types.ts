@@ -94,6 +94,8 @@ export interface Item {
   reminder?: ItemReminder;
   /** Voce del catalogo valigia predefinito da cui deriva l'elemento (per evitare duplicati). */
   catalogId?: string;
+  /** true se l'elemento è stato creato o modificato dall'assistente AI (badge «AI»). */
+  ai?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -110,6 +112,21 @@ export interface Section {
   updatedAt: string;
 }
 
+export type ExpenseCategory = 'food' | 'transport' | 'lodging' | 'activities' | 'shopping' | 'other';
+
+/** Spesa effettiva registrata dall'utente (per il budget del viaggio). */
+export interface Expense {
+  id: string;
+  title: string;
+  /** Importo nella valuta del viaggio (numero, es. 24.5). */
+  amount: number;
+  category: ExpenseCategory;
+  /** Data ISO (YYYY-MM-DD) facoltativa. */
+  date?: string;
+  notes?: string;
+  createdAt: string;
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -121,13 +138,17 @@ export interface Trip {
   startDate: string | null;
   endDate: string | null;
   notes: string;
+  /** Numero di viaggiatori (default 1): moltiplica quantità valigia e quote budget. */
+  travelers?: number;
+  /** Spese registrate durante il viaggio (default: lista vuota). */
+  expenses?: Expense[];
   sections: Section[];
   createdAt: string;
   updatedAt: string;
 }
 
 export type TripPatch = Partial<
-  Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'emoji' | 'color'>
+  Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'emoji' | 'color' | 'travelers'>
 >;
 
 export type ItemPatch = Partial<Pick<Item, 'title' | 'done' | 'notes' | 'attachments' | 'catalogId'>> & {

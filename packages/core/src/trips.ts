@@ -21,6 +21,7 @@ export interface CreateTripInput {
   startDate?: string | null;
   endDate?: string | null;
   notes?: string;
+  travelers?: number;
   sectionTypes?: SectionType[];
 }
 
@@ -110,10 +111,19 @@ export function createTrip(input: CreateTripInput, opts: { id?: string; now?: st
     startDate,
     endDate,
     notes: (input.notes ?? '').trim(),
+    travelers: sanitizeTravelers(input.travelers),
+    expenses: [],
     sections: uniqueTypes.map((type) => createSection(type, { now })),
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/** Numero di viaggiatori normalizzato: intero tra 1 e 20 (default 1). */
+export function sanitizeTravelers(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(20, Math.max(1, Math.round(n)));
 }
 
 export interface TripStats {

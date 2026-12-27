@@ -2,7 +2,8 @@ import React from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { WebView } from 'react-native-webview';
 
-import { colors, radius } from '@/lib/theme';
+import { radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 export interface MapMarker {
   lat: number;
@@ -11,18 +12,30 @@ export interface MapMarker {
   subtitle?: string;
   /** Colore del cerchietto (default terracotta). */
   color?: string;
-  /** Emoji mostrata dentro il cerchietto (alternativa al colore). */
+  /** Emoji o numero mostrato dentro il cerchietto (alternativa al colore). */
   emoji?: string;
+}
+
+export interface MapPolyline {
+  /** Punti del tracciato come coppie [lat, lng]. */
+  points: [number, number][];
+  color?: string;
+  dashed?: boolean;
 }
 
 interface MapViewProps {
   markers: MapMarker[];
+  polylines?: MapPolyline[];
   center?: { lat: number; lng: number } | null;
   zoom?: number;
   height?: number;
   interactive?: boolean;
   style?: StyleProp<ViewStyle>;
 }
+
+const HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+const FALLBACK_PIN = '#D4542D';
+const FALLBACK_ROUTE = '#176B69';
 
 function escapeHtml(value: string): string {
   return value
@@ -38,7 +51,17 @@ function escapeScriptJson(value: unknown): string {
 }
 
 /** HTML autocontenuto con Leaflet + tile OpenStreetMap (nessuna API key, nessun billing). */
-export function buildMapHtml(input: { markers: MapMarker[]; center?: { lat: number; lng: number } | null; zoom?: number; interactive?: boolean }): string {
+export function buildMapHtml(input: {
+  markers: MapMarker[];
+  polylines?: MapPolyline[];
+  center?: { lat: number; lng: number } | null;
+  zoom?: number;
+  interactive?: boolean;
+  mapBg?: string;
+  dark?: boolean;
+  pinFallback?: string;
+  routeFallback?: string;
+}): string {
   const interactive = input.interactive !== false;
   const markers = input.markers
     .filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lng))
@@ -47,11 +70,23 @@ export function buildMapHtml(input: { markers: MapMarker[]; center?: { lat: numb
       lng: m.lng,
       title: escapeHtml(m.title ?? ''),
       subtitle: escapeHtml(m.subtitle ?? ''),
-      color: /^#[0-9a-fA-F]{3,8}$/.test(m.color ?? '') ? m.color : colors.primary,
+      color: HEX_COLOR.test(m.color ?? '') ? m.color : input.pinFallback ?? FALLBACK_PIN,
       emoji: m.emoji ? escapeHtml(m.emoji) : '',
     }));
+  const polylines = (input.polylines ?? [])
+    .map((line) => ({
+      points: (line.points ?? [])
+        .filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+        .map((p) => [p[0], p[1]]),
+      color: HEX_COLOR.test(line.color ?? '') ? line.color : input.routeFallback ?? FALLBACK_ROUTE,
+      dashed: line.dashed === true,
+    }))
+    .filter((line) => line.points.length >= 2);
   const center = input.center ?? (markers[0] ? { lat: markers[0].lat, lng: markers[0].lng } : { lat: 48.8566, lng: 2.3522 });
   const zoom = input.zoom ?? 14;
+  const mapBg = HEX_COLOR.test(input.mapBg ?? '') ? input.mapBg : '#EFE8DA';
+  const popupTitle = input.dark ? '#F4EFE6' : '#1E2A30';
+  const popupMuted = input.dark ? '#C8D1D4' : '#66757A';
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -59,17 +94,17 @@ export function buildMapHtml(input: { markers: MapMarker[]; center?: { lat: numb
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
-  html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #EFE8DA; }
+  html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${mapBg}; }
   .pin {
     width: 30px; height: 30px; border-radius: 50%;
     border: 2.5px solid #FFFFFF; box-shadow: 0 2px 6px rgba(20,28,32,0.35);
     display: flex; align-items: center; justify-content: center;
     color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-weight: 700; font-size: 14px; line-height: 1; box-sizing: border-box;
+    font-weight: 700; font-size: 13px; line-height: 1; box-sizing: border-box;
   }
   .leaflet-popup-content { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; margin: 10px 12px; }
-  .leaflet-popup-content b { font-size: 14px; color: #1E2A30; }
-  .leaflet-popup-content span { color: #7D8A8E; font-size: 12px; }
+  .leaflet-popup-content b { font-size: 14px; color: ${popupTitle}; }
+  .leaflet-popup-content span { color: ${popupMuted}; font-size: 12px; }
   .leaflet-control-attribution { font-size: 9px; }
 </style>
 </head>
@@ -80,6 +115,7 @@ export function buildMapHtml(input: { markers: MapMarker[]; center?: { lat: numb
 (function () {
   var interactive = ${interactive ? 'true' : 'false'};
   var markers = ${escapeScriptJson(markers)};
+  var polylines = ${escapeScriptJson(polylines)};
   var fallbackCenter = [${center.lat}, ${center.lng}];
   var map = L.map('map', {
     zoomControl: interactive,
@@ -96,6 +132,16 @@ export function buildMapHtml(input: { markers: MapMarker[]; center?: { lat: numb
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(map);
   var bounds = [];
+  polylines.forEach(function (line) {
+    L.polyline(line.points, {
+      color: line.color,
+      weight: 4,
+      opacity: 0.85,
+      lineCap: 'round',
+      dashArray: line.dashed ? '8 8' : null
+    }).addTo(map);
+    line.points.forEach(function (p) { bounds.push(p); });
+  });
   markers.forEach(function (m) {
     var html = '<div class="pin" style="background:' + m.color + '">' + (m.emoji || '') + '</div>';
     var icon = L.divIcon({ className: '', html: html, iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -16] });
@@ -121,10 +167,22 @@ export function buildMapHtml(input: { markers: MapMarker[]; center?: { lat: numb
 
 /**
  * Mappa Leaflet/OpenStreetMap: WebView su iOS/Android, iframe su web.
- * Mostra i marker e, offline, resta un riquadro neutro (i link a Google Maps sono altrove).
+ * Mostra marker e tracciati; offline resta un riquadro neutro (i link a Google Maps sono altrove).
  */
-export function MapView({ markers, center, zoom, height = 180, interactive = false, style }: MapViewProps) {
-  const html = buildMapHtml({ markers, center, zoom, interactive });
+export function MapView({ markers, polylines, center, zoom, height = 180, interactive = false, style }: MapViewProps) {
+  const { colors, dark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const html = buildMapHtml({
+    markers,
+    polylines,
+    center,
+    zoom,
+    interactive,
+    mapBg: colors.bgDeep,
+    dark,
+    pinFallback: colors.primary,
+    routeFallback: colors.teal,
+  });
   const containerStyle = [styles.container, { height }, style];
   if (Platform.OS === 'web') {
     return (
@@ -142,7 +200,7 @@ export function MapView({ markers, center, zoom, height = 180, interactive = fal
     <View style={containerStyle}>
       <WebView
         source={{ html }}
-        style={styles.webview}
+        style={[styles.webview, { backgroundColor: colors.bgDeep }]}
         originWhitelist={['*']}
         javaScriptEnabled
         domStorageEnabled
@@ -154,14 +212,15 @@ export function MapView({ markers, center, zoom, height = 180, interactive = fal
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    backgroundColor: colors.bgDeep,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  webview: { flex: 1, backgroundColor: colors.bgDeep },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    container: {
+      width: '100%',
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      backgroundColor: colors.bgDeep,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    webview: { flex: 1 },
+  });

@@ -9,7 +9,7 @@
 
 ## 1. Stato in una schermata
 
-**Fase attuale:** MVP completo e funzionante, verificato end-to-end sulla build web. UI e assistente disponibili in **italiano e inglese**. Il 27/12/2026 il progetto è stato collegato a **EAS** (`@zimogre/bussola`, repo Git, `expo-dev-client`) con le prime **build Android** `development` e `preview`; nella **Sessione 4** sono state aggiunte: luoghi geolocalizzati con mappa Leaflet, distanze e indicazioni Google Maps; tab **Prenotazioni e visite** con promemoria locali e **import biglietti** (PDF/link/testo); **suggerimenti automatici con filtri** in Cibo e Pernottamenti (Wikivoyage + OpenStreetMap + AI opzionale); **lista valigia predefinita**.
+**Fase attuale:** MVP completo e funzionante, verificato end-to-end sulla build web. UI e assistente disponibili in **italiano e inglese**. Il 27/12/2026 il progetto è stato collegato a **EAS** (`@zimogre/bussola`, repo Git, `expo-dev-client`) con le prime **build Android** `development` e `preview`; nella **Sessione 4** sono state aggiunte: luoghi geolocalizzati con mappa Leaflet, distanze e indicazioni Google Maps; tab **Prenotazioni e visite** con promemoria locali e **import biglietti** (PDF/link/testo); **suggerimenti automatici con filtri** in Cibo e Pernottamenti (Wikivoyage + OpenStreetMap + AI opzionale); **lista valigia predefinita**. Nella **Sessione 9** è andato online il server fisso su Render (`https://bussola-server-e8av.onrender.com`). Nella **Sessione 10** (27/12/2026) sono state implementate tutte le proposte F1–F13 e U1–U9: **vista Oggi**, **Piano giorno per giorno**, **mappa del giorno con percorso reale**, **budget e spese**, **documenti con QR**, **promemoria estesi automatici**, **ricerca/filtri/riordino nelle sezioni**, **export .ics**, **meteo** (Open-Meteo) con valigia adattiva, **undo AI + badge AI + preferenze suggerimenti**, **OCR foto/screenshot**, **condivisione viaggio** (riepilogo testuale; sync multi-dispositivo ancora da fare), **viaggiatori**, **tema scuro** (Sistema/Chiaro/Scuro), **home riorganizzata**, **skeleton/transizioni animate**, **haptics**, **accessibilità**, **bottom sheet**, **layout responsive**, **onboarding** e **restyling**.
 
 | Area | Stato | Note |
 | --- | --- | --- |
@@ -21,6 +21,19 @@
 | **Suggerimenti automatici con filtri (Cibo, Pernottamenti)** | ✅ Fatto | Piatti/zone da AI o Wikivoyage; locali/strutture reali da OpenStreetMap (Overpass); filtri costo, distanza dal centro, distanza dall'hotel, con valutazioni; cache server + locale; «Aggiorna» |
 | **Robustezza rete suggerimenti (fail-fast, no loop)** | ✅ Fatto (Sessione 6) | Preflight `/api/health` 6 s, un solo tentativo automatico per richiesta, errore con URL + «Riprova»/«Impostazioni»; richiede una nuova build APK per il telefono (la `ca5ff4af` ha ancora il vecchio loop) |
 | **Mappa del viaggio** | ✅ Fatto | Marker di base ed elementi geolocalizzati, elenco con distanze e indicazioni |
+| **Sessione 10 — Vista «Oggi» (F1)** | ✅ Fatto (da provare su APK) | `trip/[id]/today`: impegni di oggi, prossimo evidenziato con conto alla rovescia, codice e indicazioni; countdown + «Cosa manca» per i viaggi futuri; card «In corso» in home |
+| **Sessione 10 — Piano giorno per giorno (F2)** | ✅ Fatto | `trip/[id]/plan`: selettore giorni, eventi ordinati, tempi a piedi tra tappe, flessibili mattina/pomeriggio/sera, avviso «Giornata intensa»; Cibo e personalizzate con Data/Ora facoltative |
+| **Sessione 10 — Mappa del giorno e percorso (F3)** | ✅ Fatto | Filtro giorno, pin numerati, polilinea OSRM (`geometry` in `/api/geo/route`), totali, Google Maps multi-tappa (`googleMapsRouteUrl`) |
+| **Sessione 10 — Budget e spese (F4, F13)** | ✅ Fatto | `trip/[id]/budget`: preventivato vs speso, per persona, categorie, spese per giorno, aggiunta/modifica/eliminazione in bottom sheet; numero viaggiatori |
+| **Sessione 10 — Documenti del viaggio (F5)** | ✅ Fatto | `trip/[id]/documents`: file/link/codici con ricerca e filtri, apertura allegati, QR ingrandito offline (qrcode-generator) da codice o link |
+| **Sessione 10 — Promemoria estesi (F6)** | ✅ Fatto | `collectSmartReminders` in core + `syncReminders`: check-in volo 24 h, partenza 3 h, check-out 08:00, «Prepara la valigia» giorno prima 18:00 |
+| **Sessione 10 — Ricerca/filtri/riordino sezioni (F7)** | ✅ Fatto | Ricerca testo, filtro «Da preparare», ordinamento A–Z/Per data, riordino manuale con frecce (`moveItem` nello store) |
+| **Sessione 10 — Export calendario .ics (F8)** | ✅ Fatto | `buildTripIcs` (core) + `exportTripIcs` (download web / condivisione nativa); pulsanti in Azioni viaggio e Piano |
+| **Sessione 10 — Meteo e valigia adattiva (F9)** | ✅ Fatto | `GET /api/weather` (Open-Meteo, cache 3 h) + `WeatherCard` in Oggi/Piano; `weatherPackingExtras` propone ombrello/impermeabile/cappotto/crema solare |
+| **Sessione 10 — AI: undo, badge, preferenze (F10)** | ✅ Fatto | Snapshot pre-AI e `undoAiOperations`; badge «✨ AI» sugli elementi toccati; preferenze stile/budget in Impostazioni applicate da `applyFoodPrefs` sul server |
+| **Sessione 10 — OCR foto/screenshot (F11)** | ✅ Fatto | `server/src/ocr.ts` (tesseract.js it/en), `imageBase64` in `/api/import/booking`; pulsante foto nel form import |
+| **Sessione 10 — Condivisione viaggio (F12)** | 🟡 Parziale | Riepilogo testuale condiviso con `shareTrip` (Share di sistema) + backup JSON; collaborazione/sync multi-dispositivo ancora da fare (serve backend) |
+| **Sessione 10 — UI: tema scuro, home, skeleton, haptics, a11y, bottom sheet, responsive, onboarding, restyling (U1–U9)** | ✅ Fatto | Palette `lightColors`/`darkColors` + `ThemeProvider` (Sistema/Chiaro/Scuro); home con ricerca fissa, card «In corso» e griglia 2 colonne; `Skeleton`/`ProgressBar` animata/`LayoutAnimation`; `expo-haptics`; target ≥44 pt; `BottomSheet`; `Onboarding` + replay in Impostazioni |
 | Allegati file (≤ 20 MB) e link | ✅ Fatto | File nativo in Documenti app / web in IndexedDB; link normalizzati |
 | Backup completo JSON con allegati | ✅ Fatto | Export/import verificato con PDF in base64 |
 | Viaggio demo "Parigi in 5 giorni" / "Paris in 5 days" | ✅ Fatto | Creato nella lingua attiva; non viene riscritto se già presente |
@@ -28,7 +41,7 @@
 | Assistente demo (senza chiave) IT/EN | ✅ Fatto | Parser deterministico; comandi principali in entrambe le lingue |
 | Assistente AI (provider compatibile OpenAI) | ✅ Fatto / ⚙️ da configurare | Tool loop testato con provider finto; manca solo una chiave reale in `server/.env` |
 | Server AI con modalità demo automatica | ✅ Fatto | `/api/health`, `/api/ai/chat`; nessuna auth (solo LAN/locale) |
-| Server: API gratuite geo, suggerimenti, import | ✅ Fatto | `/api/geo/search`, `/api/geo/route`, `/api/suggest/food`, `/api/suggest/stays`, `/api/import/booking`; cache su disco `.data/cache` |
+| Server: API gratuite geo, suggerimenti, import, meteo, OCR | ✅ Fatto (online dopo redeploy Sessione 10) | `/api/geo/search`, `/api/geo/route` (con `geometry`), `/api/suggest/food` (prefs stile/budget), `/api/suggest/stays`, `/api/weather`, `/api/import/booking` (PDF, link, testo, foto OCR); cache su disco `.data/cache`; test server 47/47 |
 | Build web di produzione | ✅ Fatto | `npm run build:web` → `app/dist`; `npm run preview` |
 | EAS: progetto, repo Git, `eas.json`, `expo-dev-client` | ✅ Fatto | `@zimogre/bussola` (`projectId` in `app.json`), profili `development`/`development-simulator`/`preview`/`production` |
 | Build Android `development` (dev client) | ✅ Fatto | Build `752c92d9…` (27/12); APK 265,2 MB in `builds/bussola-development-752c92d9.apk`; richiede Metro sul PC |
@@ -44,7 +57,7 @@
 | Provider AI reale con chiave | ⏳ Da fare | Percorsi AI di chat, suggerimenti e import coperti con provider finto; la verifica E2E usa i fallback gratuiti |
 | Test end-to-end automatici e CI | ❌ Non iniziati | Script CDP manuali in `%TEMP%\opencode\bussola-cdp-features.mjs` |
 
-**Prossimo passo consigliato:** (1) installare sul telefono il nuovo APK **`builds/bussola-preview-cc927ca4.apk`** (fix suggerimenti) e provare il flusso completo con il PC come server: `start-bussola-server.cmd`, stessa Wi-Fi, in Impostazioni → `http://<IP-del-PC>:8787` → Verifica connessione. (2) Passare al **server online gratuito**: l'utente crea un repo GitHub (push di `D:\bussola`) e un account Render → Blueprint con `render.yaml`; si ottiene l'URL `https://bussola-server-xxxx.onrender.com` da inserire in Impostazioni (vedi `docs/DEPLOY_ONLINE.md`). (3) Dopo l'URL online, nuova build APK con `EXPO_PUBLIC_AI_SERVER_URL` e il supporto timeout online (già nel codice) per avere l'app pronta senza configurazione. In parallelo: provider AI reale in `server/.env` (o su Render) e per iPhone Expo Go o Apple Developer Program.
+**Prossimo passo consigliato:** (1) pubblicare il commit della Sessione 10 su GitHub e rifare il deploy Render (le nuove API `/api/weather` e OCR foto sono sul server solo dopo il deploy); verificare `GET /api/weather?destination=Roma&lang=it` e l'import con foto. (2) Nuova build APK `preview` (EAS) con `EXPO_PUBLIC_AI_SERVER_URL=https://bussola-server-e8av.onrender.com` per portare sul telefono tema scuro, Oggi/Piano/Mappa giorno/Budget/Documenti e tutte le novità (l'APK `cc927ca4` non le contiene). (3) In Impostazioni dell'app: URL server online, tema, preferenze suggerimenti. In parallelo: provider AI reale in `server/.env` (o su Render) e per iPhone Expo Go o Apple Developer Program.
 
 ---
 
@@ -316,6 +329,19 @@ Tutto eseguito su `http://localhost:8080` con server su `http://localhost:8787` 
 - **Documentazione:** aggiornati `README.md` §9, `docs/DEPLOY_ONLINE.md` (box con stato, URL, ID, verifiche, aggiornamenti) e questo file.
 - **Prossimo passo:** in app **Impostazioni → URL server AI** = `https://bussola-server-e8av.onrender.com` → *Verifica connessione*. Con l'APK `cc927ca4` (precedente agli adattamenti online) il primo controllo può scadere in 6 s se Render è in pausa: riprovare dopo 30–60 s. Poi nuova build APK `preview` con `EXPO_PUBLIC_AI_SERVER_URL` preimpostato per avere l'URL già configurato.
 
+### 2026-12-27 — Sessione 10: funzionalità e UI (tutte le proposte F1–F13 e U1–U9)
+
+- **Obiettivo:** dopo la ricerca UX/UI, implementare tutte le proposte di miglioramento funzionale (F1–F13) e di interfaccia (U1–U9) concordate con l'utente («Implementa tutto»).
+- **Core (`packages/core`):** nuovi moduli `timeline.ts` (eventi datati da tutte le sezioni: voli/arrivi, check-in/out, spostamenti, prenotazioni, flessibili; raggruppamento per giorno, prossimo evento, elenco date viaggio), `budget.ts` (preventivato dai campi costo vs spese, per categoria e persona, parsing importi, `formatMoney`), `calendar.ts` (export `.ics` con eventi fissi e promemoria), `weather.ts` (codici WMO IT/EN). Estesi: `Trip.travelers`, `Trip.expenses` + `sanitizeExpenses`, `Item.ai` (badge AI), `googleMapsRouteUrl` multi-tappa, `collectSmartReminders` (F6), `weatherPackingExtras` (F9), template Cibo/Personalizzata con Data/Ora facoltative. Test core: **43/43** (nuovo `tripfeatures.test.ts`).
+- **Server (`server`):** `GET /api/weather` (Open-Meteo senza chiave, geocodifica + cache 3 h; `weather.ts`), `geometry` nel percorso OSRM (`/api/geo/route`), `prefs` stile/budget per Cibo (`applyFoodPrefs`), OCR foto/screenshot con `tesseract.js` (`ocr.ts`, `imageBase64` in `/api/import/booking`, body fino a 16 MB), `render.yaml` con `OVERPASS_URL`. Test server: **47/47** (nuovo `extras.test.ts`).
+- **App — fondazione:** `lib/theme.ts` con palette chiara/scura dedicata (`lightColors`/`darkColors`/`Palette`, `typography(colors)`, `withAlpha`), `lib/themeContext.tsx` (`ThemeProvider`, `useTheme`, `useThemedStyles`, persistenza `bussola.settings.theme.v1`), `app.json` `userInterfaceStyle: automatic`; refactor di tutti i componenti/schermate a palette dinamica. Nuovi: `components/Skeleton.tsx`, `BottomSheet.tsx`, `QrCode.tsx` (qrcode-generator, offline), `EventCard.tsx`, `WeatherCard.tsx` (+`useWeather`), `Onboarding.tsx`, `lib/haptics.ts` (expo-haptics), `lib/motion.ts` (LayoutAnimation), `lib/useResponsive.ts`, `lib/export.ts` (ics + condivisione), `lib/tripInsights.ts` (`missingPrep`).
+- **App — schermate nuove:** `trip/[id]/today.tsx` (F1), `trip/[id]/plan.tsx` (F2), `trip/[id]/budget.tsx` (F4, F13), `trip/[id]/documents.tsx` (F5 con QR), `trip/[id]/map.tsx` riscritta (F3: filtro giorno, pin numerati, polilinea reale, Google Maps multi-tappa).
+- **App — schermate esistenti:** trip detail con azioni rapide (Oggi/Piano/Mappa/Budget/Documenti/Azioni), barra «Annulla AI», ricerca/filtri/ordinamento/riordino nella sezione, bottom sheet azioni (`.ics`, condivisione); Home riscritta (ricerca e filtri fissi, card «In corso» con prossimo impegno, griglia 2 colonne, skeleton, onboarding al primo avvio); TripCard con countdown/prossimo evento e «da sistemare»; TripForm con numero viaggiatori; Impostazioni con Aspetto (Sistema/Chiaro/Scuro), Preferenze suggerimenti, replay introduzione; Import con pulsante foto/screenshot (OCR); Assistente con barra Annulla AI e badge AI sugli elementi; PackingSuggestions con voci extra meteo; Suggerimenti con skeleton e preferenze; notifiche con promemoria intelligenti.
+- **Stringhe:** ~230 nuove chiavi IT/EN in `translations.ts` (contratto TypeScript verificato da `tsc`).
+- **Verifiche eseguite:** `npm run test` (core 43/43, server 47/47), `npm run typecheck` (core/server/app) OK, `npm run build:web` OK (export di tutte le nuove rotte today/plan/budget/documents). Non verificato su dispositivo reale né con test E2E automatici.
+- **Limiti dichiarati:** F12 implementata come condivisione testuale del viaggio (Share di sistema) — la collaborazione/sync multi-dispositivo resta futura; OCR solo immagini (non PDF scansionati); il primo OCR su Render può richiedere il download del modello linguistico.
+- **Prossimo passo:** push su GitHub + redeploy Render (nuove API), nuova build APK `preview` (EAS) con `EXPO_PUBLIC_AI_SERVER_URL` per provare tutte le novità sul telefono, verifica endpoint online `/api/weather` e OCR.
+
 <!-- TEMPLATE NUOVA SESSIONE
 ### AAAA-MM-GG — Sessione N: titolo breve
 
@@ -339,17 +365,18 @@ Tutto eseguito su `http://localhost:8080` con server su `http://localhost:8787` 
 | Alta | Build iOS e prova su iPhone | Bloccata: serve Apple Developer Program | Credenziali Apple + UDID dispositivo; in alternativa Expo Go per i test o `development-simulator` su Mac |
 | Alta | Pubblicazione Play Store / App Store (profilo `production`) | Idea | AAB + `eas submit`/Play Console; privacy policy; server AI/geo HTTPS per gli utenti |
 | Alta | Sincronizzazione cloud opzionale | Idea | Sync local-first con conflitti per `updatedAt`; serve backend/auth |
-| Media | OCR PDF scansionati/foto e inoltro email (stile TripIt) | Idea | Oggi l'import automatico richiede testo selezionabile (PDF testuali, link pubblici, testo incollato) |
-| Media | Promemoria estesi (voli, check-in, check-out, valigia) e azioni dalla notifica | Idea | Oggi promemoria solo per «Prenotazioni e visite»; base `expo-notifications` pronta |
-| Media | Vista «durante il viaggio»: timeline giorno per giorno e schermata «Oggi» | Idea | Ispirata a Wanderlog; userebbe date/ore e `geo` già presenti |
-| Media | Budget e spese di viaggio (totali, per categoria, divisione) | Idea | I campi `price` esistono già in voli, strutture, prenotazioni, spostamenti |
-| Media | Percorsi multi-tappa sulla mappa (polilinea reale OSRM, ottimizzazione tappe) + export calendario `.ics` | Idea | Oggi la mappa mostra marker e distanze stimate; il routing restituisce solo distanza/durata |
+| Alta | Redeploy Render + nuova build APK `preview` per Sessione 10 | Da fare | Push su GitHub, `render deploys create … --confirm`; verifica `/api/weather` e OCR; build EAS con `EXPO_PUBLIC_AI_SERVER_URL` |
+| Media | Vista «durante il viaggio»: timeline giorno per giorno e schermata «Oggi» | ✅ Fatto (Sessione 10) | `today.tsx`, `plan.tsx`, home «In corso» |
+| Media | Budget e spese di viaggio (totali, per categoria, divisione) | ✅ Fatto (Sessione 10) | `budget.tsx`, spese nello store, quote per persona |
+| Media | Percorsi multi-tappa sulla mappa (polilinea reale OSRM) + export calendario `.ics` | ✅ Fatto (Sessione 10) | Mappa del giorno con polilinea e Google Maps multi-tappa; export `.ics` |
+| Media | Promemoria estesi (voli, check-in, check-out, valigia) e azioni dalla notifica | ✅ Fatto (Sessione 10) / azioni da notifica idea | `collectSmartReminders` + notifiche automatiche; restano le azioni dalla notifica |
+| Media | OCR foto/screenshot e inoltro email (stile TripIt) | ✅ OCR foto (Sessione 10) / PDF scansionati ed email idea | tesseract.js su `/api/import/booking` con `imageBase64`; OCR PDF ed email da fare |
 | Media | Campi personalizzati anche nelle sezioni standard; template di viaggio riutilizzabili | Idea | Oggi solo sezioni custom e campi extra via AI |
 | Media | Aggiungere altre lingue (es. ES/DE/FR) | Idea | Procedura in `docs/I18N.md` |
 | Media | Test E2E automatici (Maestro/Detox/Playwright web) + CI | Idea | GitHub Actions: test, typecheck, lint, build web |
-| Bassa | Riordino elementi drag & drop, vista cronologica/calendario | Idea | La mappa dei luoghi è stata fatta nella Sessione 4 |
-| Bassa | Condivisione viaggio (link/PDF/export leggibile) | Idea | |
-| Bassa | Tema scuro | Idea | Richiede palette dedicata in `theme.ts` e testi/colori di stato |
+| Bassa | Riordino elementi drag & drop, vista cronologica/calendario | 🟡 Parziale (Sessione 10) | Frecce su/giù e ordinamento nella sezione; manca il drag & drop |
+| Bassa | Condivisione viaggio (link/PDF/export leggibile) | 🟡 Parziale (Sessione 10) | Riepilogo testuale via Share + backup; mancano link web condiviso/PDF |
+| Bassa | Tema scuro | ✅ Fatto (Sessione 10) | Palette dedicata + Sistema/Chiaro/Scuro |
 | Bassa | Streaming delle risposte AI | Idea | SSE lato server + client |
 | Bassa | Auth e rate limiting sul server AI | Da fare prima di esposizione pubblica | Vedi README §6.6 |
 | Bassa | Pulizia dipendenze inutilizzate del template Expo | Idea | Vedi `AGENTS.md` §3.20 |

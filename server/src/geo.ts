@@ -47,6 +47,34 @@ export interface RouteResult {
   estimated: boolean;
   source: 'osrm' | 'estimate';
   mode: TravelMode;
+  /** Tracciato del percorso reale come coppie [lat, lng] (solo quando il routing risponde). */
+  geometry?: [number, number][];
+}
+
+const MAX_GEOMETRY_POINTS = 600;
+
+/** Converte le coordinate GeoJSON [lng, lat] di OSRM in coppie [lat, lng] arrotondate e senza eccesso di punti. */
+function parseGeometry(raw: unknown): [number, number][] | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const coords = (raw as { coordinates?: unknown }).coordinates;
+  if (!Array.isArray(coords) || coords.length < 2) return undefined;
+  const points: [number, number][] = [];
+  for (const entry of coords) {
+    if (!Array.isArray(entry) || entry.length < 2) continue;
+    const lng = Number(entry[0]);
+    const lat = Number(entry[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+    points.push([Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5]);
+  }
+  if (points.length < 2) return undefined;
+  if (points.length <= MAX_GEOMETRY_POINTS) return points;
+  const step = Math.ceil(points.length / MAX_GEOMETRY_POINTS);
+  const thin: [number, number][] = [];
+  for (let i = 0; i < points.length; i += step) thin.push(points[i]);
+  const last = points[points.length - 1];
+  const thinLast = thin[thin.length - 1];
+  if (thinLast[0] !== last[0] || thinLast[1] !== last[1]) thin.push(last);
+  return thin;
 }
 
 const SEARCH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -263,7 +291,7 @@ export async function handleGeoRoute(
   }
 
   const base = (config.routingUrl ?? DEFAULT_ROUTING_URL).replace(/\/+$/, '');
-  const url = `${base}/${MODE_PATHS[mode]}/${from.lng.toFixed(6)},${from.lat.toFixed(6)};${to.lng.toFixed(6)},${to.lat.toFixed(6)}?overview=false&alternatives=false&steps=false`;
+  const url = `${base}/${MODE_PATHS[mode]}/${from.lng.toFixed(6)},${from.lat.toFixed(6)};${to.lng.toFixed(6)},${to.lat.toFixed(6)}?overview=full&geometries=geojson&alternatives=false&steps=false`;
   try {
     const res = await fetchOf(deps)(url, {
       method: 'GET',
@@ -275,18 +303,20 @@ export async function handleGeoRoute(
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data: unknown = await res.json();
-    const route = (data as { routes?: { distance?: unknown; duration?: unknown }[] } | null)?.routes?.[0];
+    const route = (data as { routes?: { distance?: unknown; duration?: unknown; geometry?: unknown }[] } | null)?.routes?.[0];
     const distance = Number(route?.distance);
     const duration = Number(route?.duration);
     if (!Number.isFinite(distance) || !Number.isFinite(duration) || distance < 0 || duration < 0) {
       throw new Error('bad route');
     }
+    const geometry = parseGeometry(route?.geometry);
     const result: RouteResult = {
       distanceMeters: Math.round(distance),
       durationSeconds: Math.round(duration),
       estimated: false,
       source: 'osrm',
       mode,
+      ...(geometry ? { geometry } : {}),
     };
     cache.set(cacheKey, result, ROUTE_TTL_MS);
     return result;

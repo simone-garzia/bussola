@@ -1,7 +1,9 @@
 import React, { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, fonts, radius } from '@/lib/theme';
+import { hapticSelection } from '@/lib/haptics';
+import { fonts, radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 export interface ChipProps {
   label: string;
@@ -17,9 +19,14 @@ export interface ChipProps {
 
 /** Pillola selezionabile: filtri, tab di sezione, scelte rapide. */
 export function Chip({ label, emoji, leading, count, selected = false, disabled = false, onPress, style, testID }: ChipProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        hapticSelection();
+        onPress?.();
+      }}
       disabled={disabled || !onPress}
       testID={testID}
       accessibilityRole="button"
@@ -47,11 +54,12 @@ export function Chip({ label, emoji, leading, count, selected = false, disabled 
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 40,
+    minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
@@ -72,7 +80,7 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     letterSpacing: 0.1,
   },
-  labelSelected: { color: colors.white },
+  labelSelected: { color: colors.bg },
   countBubble: {
     minWidth: 20,
     height: 20,
@@ -88,5 +96,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.inkSoft,
   },
-  countTextSelected: { color: colors.white },
+  countTextSelected: { color: colors.bg },
 });

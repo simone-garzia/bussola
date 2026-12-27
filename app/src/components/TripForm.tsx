@@ -30,9 +30,11 @@ import { DateField } from '@/components/DateField';
 import { TextField } from '@/components/Field';
 import { Banner, SectionTitle } from '@/components/ProgressBar';
 import { confirmAction } from '@/lib/confirm';
+import { hapticLight, hapticSuccess } from '@/lib/haptics';
 import { useI18n } from '@/lib/i18n';
 import { useTrips } from '@/lib/store';
-import { colors, fonts, layout, radius } from '@/lib/theme';
+import { fonts, layout, radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 interface TripFormProps {
   mode: 'create' | 'edit';
@@ -42,6 +44,8 @@ interface TripFormProps {
 const STARTER_TYPES = SECTION_ORDER.filter((type) => type !== 'custom');
 
 export function TripForm({ mode, tripId }: TripFormProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { locale, t } = useI18n();
@@ -55,6 +59,7 @@ export function TripForm({ mode, tripId }: TripFormProps) {
   const [startDate, setStartDate] = useState<string | null>(existing?.startDate ?? null);
   const [endDate, setEndDate] = useState<string | null>(existing?.endDate ?? null);
   const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [travelers, setTravelers] = useState(Math.min(20, Math.max(1, existing?.travelers ?? 1)));
   const [sectionTypes, setSectionTypes] = useState<SectionType[]>([...DEFAULT_START_SECTIONS]);
   const [formError, setFormError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -107,6 +112,7 @@ export function TripForm({ mode, tripId }: TripFormProps) {
     setNameError(null);
     setFormError(null);
 
+    hapticSuccess();
     if (mode === 'create') {
       const id = createTrip({
         name: cleanName,
@@ -116,6 +122,7 @@ export function TripForm({ mode, tripId }: TripFormProps) {
         startDate,
         endDate,
         notes,
+        travelers,
         sectionTypes,
       });
       router.replace({ pathname: '/trip/[id]', params: { id } });
@@ -131,6 +138,7 @@ export function TripForm({ mode, tripId }: TripFormProps) {
       startDate,
       endDate,
       notes: notes.trim(),
+      travelers,
     });
     goBack();
   };
@@ -207,6 +215,41 @@ export function TripForm({ mode, tripId }: TripFormProps) {
               {datesInvalid ? (
                 <Text style={styles.dateError}>{t('tripForm.endBeforeStart')}</Text>
               ) : null}
+              <View style={styles.travelersRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.pickerLabel}>{t('tripForm.travelersLabel')}</Text>
+                  <Text style={styles.hintText}>{t('tripForm.travelersHint')}</Text>
+                </View>
+                <View style={styles.stepper}>
+                  <Pressable
+                    onPress={() => {
+                      hapticLight();
+                      setTravelers((n) => Math.max(1, n - 1));
+                    }}
+                    disabled={travelers <= 1}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('tripForm.travelersDec')}
+                    testID="travelers-dec"
+                    style={({ pressed }) => [styles.stepBtn, travelers <= 1 && { opacity: 0.35 }, pressed && { opacity: 0.7 }]}
+                  >
+                    <Ionicons name="remove" size={18} color={colors.ink} />
+                  </Pressable>
+                  <Text style={styles.stepValue} testID="travelers-value">{travelers}</Text>
+                  <Pressable
+                    onPress={() => {
+                      hapticLight();
+                      setTravelers((n) => Math.min(20, n + 1));
+                    }}
+                    disabled={travelers >= 20}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('tripForm.travelersInc')}
+                    testID="travelers-inc"
+                    style={({ pressed }) => [styles.stepBtn, travelers >= 20 && { opacity: 0.35 }, pressed && { opacity: 0.7 }]}
+                  >
+                    <Ionicons name="add" size={18} color={colors.ink} />
+                  </Pressable>
+                </View>
+              </View>
               <TextField
                 label={t('tripForm.notesLabel')}
                 optional
@@ -352,7 +395,8 @@ export function TripForm({ mode, tripId }: TripFormProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   column: { flex: 1, width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' },
@@ -367,6 +411,26 @@ const styles = StyleSheet.create({
   },
   dateRow: { flexDirection: 'row', gap: 12 },
   dateError: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.danger, marginTop: -6 },
+  travelersRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.bg,
+    borderRadius: radius.pill,
+    padding: 3,
+  },
+  stepBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  stepValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink, minWidth: 24, textAlign: 'center' },
   pickerBlock: { gap: 8 },
   pickerLabel: {
     fontFamily: fonts.semibold,

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { computeReminderDate, formatReminderOffset, type Locale, type Trip } from '@bussola/core';
+import { collectSmartReminders, computeReminderDate, formatReminderOffset, type Locale, type Trip } from '@bussola/core';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -156,6 +156,40 @@ export async function syncReminders(trips: Trip[], locale: Locale): Promise<void
             }),
           });
         }
+      }
+    }
+
+    // Promemoria automatici (F6): valigia, check-in volo, partenza, check-out.
+    for (const trip of trips) {
+      for (const smart of collectSmartReminders(trip, new Date(now + 60_000))) {
+        if (smart.trigger.getTime() <= now || smart.trigger.getTime() > now + MAX_AHEAD_MS) continue;
+        const when = formatWhen(smart.trigger, locale);
+        let title = '';
+        let body = '';
+        switch (smart.kind) {
+          case 'packing':
+            title = translate(locale, 'notif.packing.title');
+            body = translate(locale, 'notif.packing.body', { trip: trip.name });
+            break;
+          case 'flightCheckin':
+            title = translate(locale, 'notif.flightCheckin.title', { title: smart.title });
+            body = translate(locale, 'notif.flightCheckin.body', { trip: trip.name, when });
+            break;
+          case 'flightDeparture':
+            title = translate(locale, 'notif.flightDeparture.title', { title: smart.title });
+            body = translate(locale, 'notif.flightDeparture.body', { trip: trip.name, when });
+            break;
+          case 'checkOut':
+            title = translate(locale, 'notif.checkOut.title', { title: smart.title });
+            body = translate(locale, 'notif.checkOut.body', { trip: trip.name, when });
+            break;
+        }
+        desired.set(smart.key, {
+          fingerprint: `${smart.trigger.getTime()}:${smart.kind}:${smart.title}`,
+          trigger: smart.trigger,
+          title,
+          body,
+        });
       }
     }
 

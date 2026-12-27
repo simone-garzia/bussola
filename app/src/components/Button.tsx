@@ -9,7 +9,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, fonts, radius, shadow } from '@/lib/theme';
+import { hapticLight } from '@/lib/haptics';
+import { fonts, radius, shadow, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 export type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -27,16 +29,19 @@ export interface ButtonProps {
   testID?: string;
 }
 
-const VARIANT_STYLES = {
-  primary: { bg: colors.primary, border: colors.primary, text: colors.white, spinner: colors.white },
-  secondary: { bg: colors.surface, border: colors.lineStrong, text: colors.ink, spinner: colors.ink },
-  ghost: { bg: 'transparent', border: 'transparent', text: colors.inkSoft, spinner: colors.inkSoft },
-  danger: { bg: colors.dangerSoft, border: colors.dangerSoft, text: colors.danger, spinner: colors.danger },
-  dark: { bg: colors.ink, border: colors.ink, text: colors.white, spinner: colors.white },
-} as const;
+function variantStyles(colors: Palette) {
+  return {
+    primary: { bg: colors.primary, border: colors.primary, text: colors.onPrimary, spinner: colors.onPrimary },
+    secondary: { bg: colors.surface, border: colors.lineStrong, text: colors.ink, spinner: colors.ink },
+    ghost: { bg: 'transparent', border: 'transparent', text: colors.inkSoft, spinner: colors.inkSoft },
+    danger: { bg: colors.dangerSoft, border: colors.dangerSoft, text: colors.danger, spinner: colors.danger },
+    dark: { bg: colors.ink, border: colors.ink, text: colors.bg, spinner: colors.bg },
+  } as const;
+}
 
+// Target tattili ≥ 44 pt anche per i pulsanti piccoli (U5).
 const SIZE_STYLES = {
-  sm: { height: 38, paddingHorizontal: 14, fontSize: 13.5, iconSize: 16, gap: 6 },
+  sm: { height: 44, paddingHorizontal: 15, fontSize: 13.5, iconSize: 16, gap: 6 },
   md: { height: 48, paddingHorizontal: 18, fontSize: 15, iconSize: 18, gap: 8 },
   lg: { height: 54, paddingHorizontal: 22, fontSize: 15.5, iconSize: 19, gap: 9 },
 } as const;
@@ -54,12 +59,17 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
-  const palette = VARIANT_STYLES[variant];
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const palette = variantStyles(colors)[variant];
   const dims = SIZE_STYLES[size];
   const inactive = disabled || loading;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        hapticLight();
+        onPress();
+      }}
       disabled={inactive}
       testID={testID}
       accessibilityRole="button"
@@ -70,11 +80,11 @@ export function Button({
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
-          height: dims.height,
+          minHeight: dims.height,
           paddingHorizontal: dims.paddingHorizontal,
           gap: dims.gap,
         },
-        (variant === 'primary' || variant === 'dark') && shadow.fab,
+        (variant === 'primary' || variant === 'dark') && !inactive && shadow.fab,
         fullWidth && styles.fullWidth,
         pressed && !inactive && styles.pressed,
         inactive && styles.disabled,
@@ -121,19 +131,22 @@ export function IconButton({
   icon,
   onPress,
   accessibilityLabel,
-  size = 42,
+  size = 44,
   iconSize = 20,
-  color = colors.ink,
-  backgroundColor = colors.surface,
-  borderColor = colors.line,
+  color,
+  backgroundColor,
+  borderColor,
   disabled = false,
   style,
   testID,
 }: IconButtonProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       onPress={(event) => {
         event.stopPropagation?.();
+        hapticLight();
         onPress();
       }}
       disabled={disabled}
@@ -148,36 +161,37 @@ export function IconButton({
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor,
-          borderColor,
+          backgroundColor: backgroundColor ?? colors.surface,
+          borderColor: borderColor ?? colors.line,
           opacity: disabled ? 0.4 : pressed ? 0.72 : 1,
         },
         style,
       ]}
     >
-      <Ionicons name={icon} size={iconSize} color={color} />
+      <Ionicons name={icon} size={iconSize} color={color ?? colors.ink} />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  fullWidth: { alignSelf: 'stretch' },
-  pressed: { opacity: 0.86, transform: [{ scale: 0.985 }] },
-  disabled: { opacity: 0.5 },
-  label: {
-    fontFamily: fonts.semibold,
-    letterSpacing: 0.1,
-  },
-  iconButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    button: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.pill,
+      borderWidth: 1,
+    },
+    fullWidth: { alignSelf: 'stretch' },
+    pressed: { opacity: 0.86, transform: [{ scale: 0.985 }] },
+    disabled: { opacity: 0.5 },
+    label: {
+      fontFamily: fonts.semibold,
+      letterSpacing: 0.1,
+    },
+    iconButton: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+    },
+  });

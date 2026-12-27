@@ -11,7 +11,8 @@ import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useI18n } from '@/lib/i18n';
-import { colors, fonts, radius, shadow, type } from '@/lib/theme';
+import { Palette, fonts, radius, shadow, typography } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 interface DateFieldProps {
   label?: string;
@@ -43,6 +44,8 @@ function buildCells(year: number, month: number): DayCell[] {
 
 /** Campo data con calendario mensile integrato (nessuna dipendenza nativa, identico su web e mobile). */
 export function DateField({ label, value, onChange, placeholder, allowClear = true, optional, testID }: DateFieldProps) {
+  const { colors, type } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { locale, t } = useI18n();
   const placeholderText = placeholder ?? t('date.placeholder');
   const [open, setOpen] = useState(false);
@@ -168,7 +171,9 @@ export function DateField({ label, value, onChange, placeholder, allowClear = tr
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) => {
+  const type = typography(colors);
+  return StyleSheet.create({
   wrap: { gap: 6 },
   label: {
     fontFamily: fonts.semibold,
@@ -191,7 +196,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.line,
-    backgroundColor: colors.white,
+    backgroundColor: colors.inputBg,
   },
   triggerText: {
     flex: 1,
@@ -199,7 +204,7 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     color: colors.ink,
   },
-  placeholder: { color: '#A2ACAF', fontFamily: fonts.regular },
+  placeholder: { color: colors.muted, fontFamily: fonts.regular },
   overlay: {
     flex: 1,
     backgroundColor: colors.scrim,
@@ -256,7 +261,7 @@ const styles = StyleSheet.create({
   daySelected: { backgroundColor: colors.primary },
   dayText: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.ink },
   dayTextToday: { color: colors.primary, fontFamily: fonts.semibold },
-  dayTextSelected: { color: colors.white, fontFamily: fonts.semibold },
+  dayTextSelected: { color: colors.onPrimary, fontFamily: fonts.semibold },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -275,3 +280,4 @@ const styles = StyleSheet.create({
   },
   footerText: { fontFamily: fonts.semibold, fontSize: 13.5 },
 });
+};

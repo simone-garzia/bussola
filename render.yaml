@@ -18,5 +18,8 @@ services:
         value: auto
       - key: CORS_ORIGIN
         value: "*"
+      # Specchio Overpass pubblico: dal worker Render overpass-api.de non risponde sempre.
+      - key: OVERPASS_URL
+        value: https://overpass.private.coffee/api/interpreter
       # AI_API_KEY (facoltativa): aggiungila a mano nel pannello Render → Environment
       # per attivare l'AI vera; senza chiave il server usa la modalità demo + Wikivoyage/OSM.

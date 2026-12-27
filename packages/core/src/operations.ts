@@ -60,6 +60,8 @@ export function parseOperation(raw: unknown): Operation | null {
       else if (typeof p.startDate === 'string' && isValidISODate(p.startDate)) patch.startDate = p.startDate;
       if (p.endDate === null) patch.endDate = null;
       else if (typeof p.endDate === 'string' && isValidISODate(p.endDate)) patch.endDate = p.endDate;
+      const travelers = Number(p.travelers);
+      if (Number.isFinite(travelers)) patch.travelers = Math.min(20, Math.max(1, Math.round(travelers)));
       return Object.keys(patch).length ? { op: 'updateTrip', patch } : null;
     }
     case 'addSection': {

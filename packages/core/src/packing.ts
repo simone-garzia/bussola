@@ -1,5 +1,6 @@
 import type { Locale } from './locale';
 import type { Trip } from './types';
+import type { WeatherDay } from './weather';
 
 /**
  * Catalogo statico della valigia: voci predefinite, gratuite e offline.
@@ -338,20 +339,21 @@ function seasonConditions(trip: Pick<Trip, 'destination' | 'startDate'>, now: Da
 
 /** Voci della valigia suggerite per il viaggio, già filtrate per stagione e destinazione. */
 export function suggestPackingItems(
-  trip: Pick<Trip, 'destination' | 'startDate' | 'endDate'>,
+  trip: Pick<Trip, 'destination' | 'startDate' | 'endDate'> & { travelers?: number },
   locale: Locale = 'it',
   now: Date = new Date(),
 ): PackingSuggestion[] {
   const en = locale === 'en';
   const conditions = seasonConditions(trip, now);
   const days = tripDays(trip);
+  const travelers = Math.min(20, Math.max(1, Math.round(Number(trip.travelers)) || 1));
   const categories = new Map(PACKING_CATEGORIES.map((c) => [c.id, en ? c.en : c.it]));
   const out: PackingSuggestion[] = [];
   for (const entry of CATALOG) {
     if (entry.when && !entry.when.some((condition) => conditions.has(condition))) continue;
     let qty: string | undefined;
-    if (entry.qty === 'days') qty = String(Math.min(Math.max(days, 2), 7));
-    else if (typeof entry.qty === 'number') qty = String(entry.qty);
+    if (entry.qty === 'days') qty = String(Math.min(Math.max(days, 2), 7) * travelers);
+    else if (typeof entry.qty === 'number') qty = String(entry.qty * travelers);
     out.push({
       catalogId: entry.id,
       title: en ? entry.en : entry.it,
@@ -365,3 +367,41 @@ export function suggestPackingItems(
 
 /** Numero totale di voci del catalogo (per test e documentazione). */
 export const PACKING_CATALOG_SIZE = CATALOG.length;
+
+function catalogSuggestion(id: string, locale: Locale, quantity = 1): PackingSuggestion | null {
+  const entry = CATALOG.find((e) => e.id === id);
+  if (!entry) return null;
+  const en = locale === 'en';
+  const category = PACKING_CATEGORIES.find((c) => c.id === entry.category);
+  return {
+    catalogId: entry.id,
+    title: en ? entry.en : entry.it,
+    category: category ? (en ? category.en : category.it) : entry.category,
+    categoryId: entry.category,
+    ...(quantity !== 1 ? { qty: String(quantity) } : {}),
+  };
+}
+
+/**
+ * Voci extra da aggiungere alla valigia in base alle previsioni meteo (F9):
+ * pioggia → ombrello e giacca impermeabile; freddo → cappotto e sciarpa; caldo → crema solare.
+ * Restituisce solo le voci del catalogo pertinenti, senza duplicati.
+ */
+export function weatherPackingExtras(
+  days: Pick<WeatherDay, 'tMax' | 'tMin' | 'precipitation'>[] | null | undefined,
+  locale: Locale = 'it',
+  travelers = 1,
+): PackingSuggestion[] {
+  if (!days || days.length === 0) return [];
+  const people = Math.min(20, Math.max(1, Math.round(Number(travelers)) || 1));
+  const ids: string[] = [];
+  if (days.some((d) => (d.precipitation ?? 0) >= 50)) ids.push('umbrella', 'rain_jacket');
+  if (days.some((d) => d.tMin <= 5)) ids.push('warm_coat', 'scarf');
+  if (days.some((d) => d.tMax >= 28)) ids.push('sunscreen');
+  const out: PackingSuggestion[] = [];
+  for (const id of ids) {
+    const suggestion = catalogSuggestion(id, locale, people);
+    if (suggestion) out.push(suggestion);
+  }
+  return out;
+}

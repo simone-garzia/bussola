@@ -19,6 +19,8 @@ export interface ServerConfig {
   overpassUrl?: string;
   wikivoyageUrlIt?: string;
   wikivoyageUrlEn?: string;
+  /** Endpoint Open-Meteo per le previsioni meteo (gratuito, senza chiave). */
+  openMeteoUrl?: string;
   /** Cartella per la cache su disco di geocodifica, percorsi e suggerimenti. */
   cacheDir?: string;
 }
@@ -70,6 +72,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     overpassUrl: (env.OVERPASS_URL ?? DEFAULT_OVERPASS_URL).trim() || DEFAULT_OVERPASS_URL,
     wikivoyageUrlIt: (env.WIKIVOYAGE_URL_IT ?? DEFAULT_WIKIVOYAGE_URL_IT).trim() || DEFAULT_WIKIVOYAGE_URL_IT,
     wikivoyageUrlEn: (env.WIKIVOYAGE_URL_EN ?? DEFAULT_WIKIVOYAGE_URL_EN).trim() || DEFAULT_WIKIVOYAGE_URL_EN,
+    openMeteoUrl: (env.OPEN_METEO_URL ?? 'https://api.open-meteo.com/v1/forecast').trim() || 'https://api.open-meteo.com/v1/forecast',
     cacheDir: (env.GEO_CACHE_DIR ?? '').trim() || undefined,
   };
 }

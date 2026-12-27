@@ -63,6 +63,94 @@ export interface StaysSuggestResponse {
   ai: boolean;
 }
 
+export type FoodStylePref = 'any' | 'local' | 'vegetarian' | 'vegan' | 'street' | 'fine';
+export type BudgetPref = 'any' | 'low' | 'mid' | 'high';
+export interface SuggestPrefs {
+  foodStyle: FoodStylePref;
+  budget: BudgetPref;
+}
+
+function parsePrefs(raw: unknown): SuggestPrefs {
+  const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const foodStyle = ['any', 'local', 'vegetarian', 'vegan', 'street', 'fine'].includes(String(obj.foodStyle))
+    ? (obj.foodStyle as FoodStylePref)
+    : 'any';
+  const budget = ['any', 'low', 'mid', 'high'].includes(String(obj.budget)) ? (obj.budget as BudgetPref) : 'any';
+  return { foodStyle, budget };
+}
+
+const MEAT_WORDS = ['carne', 'manzo', 'maiale', 'pollo', 'agnello', 'pesce', 'prosciutto', 'salame', 'salsiccia', 'ham', 'beef', 'pork', 'chicken', 'lamb', 'fish', 'salmon', 'tuna', 'meat', 'steak', 'bacon', 'duck', 'seafood', 'polpo', 'frutti di mare', 'stoccafisso', 'baccalà', 'trippa', 'anatra', 'coniglio', 'grill', 'griglia', 'steakhouse', 'trattoria'];
+const VEG_WORDS = ['vegetarian', 'vegan', 'veg', 'vegetariano', 'vegano', 'insalata', 'salad', 'verdure', 'vegetables', 'pasta', 'pizza', 'risotto', 'formaggio', 'cheese', 'mozzarella', 'funghi', 'mushroom', 'legumi', 'zuppa', 'minestra', 'frutta', 'gelato'];
+const STREET_KINDS = new Set(['fast_food', 'cafe', 'bakery', 'ice_cream', 'food_court']);
+
+/**
+ * Applica le preferenze dell'utente (F10) ai suggerimenti: stile di cucina e fascia di budget.
+ * Filtra quando i dati lo consentono, altrimenti riordina i risultati più adatti per primi
+ * senza svuotare la lista (meglio un'alternativa in più che zero suggerimenti).
+ */
+export function applyFoodPrefs(
+  dishes: TextSuggestion[],
+  places: PlaceSuggestion[],
+  prefs: SuggestPrefs,
+): { dishes: TextSuggestion[]; places: PlaceSuggestion[] } {
+  if (prefs.foodStyle === 'any' && prefs.budget === 'any') return { dishes, places };
+
+  let outDishes = dishes;
+  if (prefs.foodStyle === 'vegetarian' || prefs.foodStyle === 'vegan') {
+    const veg = dishes.filter((d) => {
+      const text = `${d.name} ${d.description}`.toLocaleLowerCase('it-IT');
+      const vegFriendly = VEG_WORDS.some((w) => text.includes(w)) || (prefs.foodStyle === 'vegan' && /vegan|verdure|legumi|insalata/.test(text));
+      return vegFriendly && !MEAT_WORDS.some((w) => text.includes(w));
+    });
+    if (veg.length >= 1) outDishes = veg;
+  }
+  if (prefs.budget === 'low') {
+    const cheap = outDishes.filter((d) => d.priceLevel === undefined || d.priceLevel <= 1);
+    if (cheap.length >= 1) outDishes = cheap;
+  } else if (prefs.budget === 'mid') {
+    const mid = outDishes.filter((d) => d.priceLevel === undefined || d.priceLevel === 2);
+    if (mid.length >= 1) outDishes = mid;
+  } else if (prefs.budget === 'high') {
+    const high = outDishes.filter((d) => (d.priceLevel ?? 2) >= 2);
+    if (high.length >= 1) outDishes = high;
+  }
+
+  const matchesStyle = (p: PlaceSuggestion): boolean => {
+    const kind = p.kind.toLowerCase();
+    const cuisine = (p.cuisine ?? '').toLowerCase();
+    switch (prefs.foodStyle) {
+      case 'vegetarian':
+        return /veg|mediterr|italian|indian|middle_east|lebanese|asian|thai|chinese|japanese|pizza|salad/.test(cuisine) || ['cafe', 'ice_cream', 'bakery'].includes(kind);
+      case 'vegan':
+        return /vegan|vegetarian/.test(cuisine) || /veg/.test(cuisine);
+      case 'street':
+        return STREET_KINDS.has(kind);
+      case 'fine':
+        return kind === 'restaurant' && (p.priceLevel ?? 2) >= 2;
+      case 'local':
+        return kind === 'restaurant' && !/fast_food|american|burger|kebab/.test(cuisine);
+      default:
+        return true;
+    }
+  };
+  let outPlaces = places;
+  const byBudget = (p: PlaceSuggestion): boolean => {
+    if (prefs.budget === 'low') return p.priceLevel === undefined || p.priceLevel <= 1;
+    if (prefs.budget === 'mid') return p.priceLevel === undefined || p.priceLevel === 2;
+    if (prefs.budget === 'high') return (p.priceLevel ?? 2) >= 2;
+    return true;
+  };
+  if (prefs.foodStyle !== 'any' || prefs.budget !== 'any') {
+    const good = places.filter((p) => matchesStyle(p) && byBudget(p));
+    const rest = places.filter((p) => !(matchesStyle(p) && byBudget(p)));
+    // Filtra se c'è almeno un risultato adatto; altrimenti restituisce tutti i locali
+    // (es. in una città senza locali etichettati vegani) per non lasciare la lista vuota.
+    if (good.length >= 1) outPlaces = good;
+    else if (rest.length > 0) outPlaces = rest;
+  }
+  return { dishes: outDishes, places: outPlaces };
+}
+
 const SUGGEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const OVERPASS_TTL_MS = 24 * 60 * 60 * 1000;
 const EMPTY_TTL_MS = 5 * 60 * 1000;
@@ -518,9 +606,10 @@ export async function handleSuggestFood(config: ServerConfig, rawBody: unknown, 
   const locale = normalizeLocale(body.locale);
   const refresh = body.refresh === true;
   const base = sanitizeGeo(body.base);
+  const prefs = parsePrefs(body.prefs);
   const cache = cacheOf(deps);
   const baseKey = base ? `${base.lat.toFixed(3)},${base.lng.toFixed(3)}` : 'center';
-  const key = `suggest:food:v2:${locale}:${destination.toLocaleLowerCase('it-IT')}:${baseKey}`;
+  const key = `suggest:food:v3:${locale}:${destination.toLocaleLowerCase('it-IT')}:${baseKey}:${prefs.foodStyle}:${prefs.budget}`;
   if (!refresh) {
     const cached = cache.get<FoodSuggestResponse>(key);
     if (cached) return cached;
@@ -550,6 +639,11 @@ export async function handleSuggestFood(config: ServerConfig, rawBody: unknown, 
   if (anchor) {
     const osm = await fetchOsmPlaces(config, anchor, base ? 2000 : 2500, 'food', subDeps);
     if (osm && osm.length) places = osm;
+  }
+  if (prefs.foodStyle !== 'any' || prefs.budget !== 'any') {
+    const filtered = applyFoodPrefs(dishes, places, prefs);
+    dishes = filtered.dishes;
+    places = filtered.places;
   }
 
   const response: FoodSuggestResponse = {

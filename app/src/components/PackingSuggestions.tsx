@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
   PACKING_CATEGORIES,
+  isValidISODate,
   suggestPackingItems,
+  weatherPackingExtras,
   type PackingCategoryId,
   type PackingSuggestion,
   type Section,
@@ -11,9 +13,11 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { useWeather } from '@/components/WeatherCard';
 import { useI18n } from '@/lib/i18n';
 import { useTrips } from '@/lib/store';
-import { colors, fonts, radius } from '@/lib/theme';
+import { fonts, radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 /**
  * Lista predefinita della valigia: suggerimenti statici (offline, gratuiti)
@@ -21,10 +25,24 @@ import { colors, fonts, radius } from '@/lib/theme';
  * (per catalogId o titolo) non vengono riproposti.
  */
 export function PackingSuggestions({ trip, section }: { trip: Trip; section: Section }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { locale, t } = useI18n();
   const { addItem } = useTrips();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<PackingCategoryId | 'all'>('all');
+  const destination = trip.destination.trim();
+  // Meteo della destinazione (F9): propone capi extra se piove, fa freddo o fa molto caldo.
+  const weather = useWeather(destination, locale);
+  const weatherExtras = useMemo(() => {
+    if (weather.days.length === 0) return [];
+    const inTrip = weather.days.filter(
+      (d) =>
+        (!isValidISODate(trip.startDate) || d.date >= trip.startDate) &&
+        (!isValidISODate(trip.endDate) || d.date <= trip.endDate),
+    );
+    return weatherPackingExtras(inTrip.length > 0 ? inTrip : weather.days.slice(0, 5), locale, trip.travelers ?? 1);
+  }, [weather.days, trip.startDate, trip.endDate, trip.travelers, locale]);
 
   const suggestions = useMemo(() => suggestPackingItems(trip, locale), [trip, locale]);
   const existingCatalog = useMemo(() => new Set(section.items.map((item) => item.catalogId).filter(Boolean)), [section.items]);
@@ -60,7 +78,7 @@ export function PackingSuggestions({ trip, section }: { trip: Trip; section: Sec
     for (const suggestion of visible) add(suggestion);
   };
 
-  const destination = trip.destination.trim();
+  const pendingWeatherExtras = weatherExtras.filter((extra) => !isAdded(extra));
 
   return (
     <View style={styles.card} testID="packing-suggestions">
@@ -89,6 +107,35 @@ export function PackingSuggestions({ trip, section }: { trip: Trip; section: Sec
 
       {open ? (
         <View style={styles.body}>
+          {pendingWeatherExtras.length > 0 ? (
+            <View style={styles.weatherBox} testID="packing-weather">
+              <View style={styles.weatherHead}>
+                <Ionicons name="rainy-outline" size={16} color={colors.teal} />
+                <Text style={styles.weatherTitle}>{t('packing.weatherTitle')}</Text>
+                <Text style={styles.weatherHint} numberOfLines={1}>
+                  {t('packing.weatherHint', { destination })}
+                </Text>
+              </View>
+              <View style={styles.weatherItems}>
+                {pendingWeatherExtras.map((extra) => (
+                  <Pressable
+                    key={extra.catalogId}
+                    onPress={() => add(extra)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('packing.weatherAria', { title: extra.title })}
+                    testID={`packing-weather-add-${extra.catalogId}`}
+                    style={({ pressed }) => [styles.weatherChip, pressed && { opacity: 0.75 }]}
+                  >
+                    <Ionicons name="add-circle-outline" size={15} color={colors.teal} />
+                    <Text style={styles.weatherChipText}>
+                      {extra.title}
+                      {extra.qty ? ` ×${extra.qty}` : ''}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
           {remaining.length === 0 ? (
             <Text style={styles.doneText}>{t('packing.done')}</Text>
           ) : (
@@ -143,7 +190,7 @@ export function PackingSuggestions({ trip, section }: { trip: Trip; section: Sec
                       hitSlop={6}
                       style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.8 }]}
                     >
-                      <Ionicons name="add" size={17} color={colors.white} />
+                      <Ionicons name="add" size={17} color={colors.onPrimary} />
                       <Text style={styles.addBtnText}>{t('suggest.add')}</Text>
                     </Pressable>
                   </View>
@@ -170,6 +217,8 @@ function PackingPill({
   onPress: () => void;
   testID?: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -185,7 +234,8 @@ function PackingPill({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -218,7 +268,7 @@ const styles = StyleSheet.create({
   },
   pillSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
   pillText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.inkSoft },
-  pillTextSelected: { color: colors.white },
+  pillTextSelected: { color: colors.bg },
   addAllRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   hint: { flex: 1, minWidth: 140, fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.muted },
   rows: { gap: 7 },
@@ -242,6 +292,28 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.primary,
   },
-  addBtnText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.white },
+  addBtnText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.onPrimary },
   doneText: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.inkSoft, paddingVertical: 4 },
+  weatherBox: {
+    backgroundColor: colors.tealSoft,
+    borderRadius: radius.md,
+    padding: 11,
+    gap: 8,
+  },
+  weatherHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  weatherTitle: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.ink },
+  weatherHint: { flex: 1, fontFamily: fonts.regular, fontSize: 11.5, color: colors.muted, textAlign: 'right' },
+  weatherItems: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  weatherChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  weatherChipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ink },
 });

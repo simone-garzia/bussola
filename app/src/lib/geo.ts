@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { isLocalServerUrl, type GeoPoint, type Locale, type TravelMode } from '@bussola/core';
+import { isLocalServerUrl, type GeoPoint, type Locale, type TravelMode, type WeatherDay } from '@bussola/core';
 
 import { translate } from './i18n';
-import { loadServerUrl } from './settings';
+import { loadServerUrl, type SuggestionPrefs } from './settings';
 
 /**
  * Client delle API geografiche e di suggerimento del server Bussola
@@ -114,6 +114,8 @@ export interface RouteInfo {
   estimated: boolean;
   source: 'osrm' | 'estimate';
   mode: TravelMode;
+  /** Tracciato reale del percorso [lat, lng] (assente se stima locale o routing non disponibile). */
+  geometry?: [number, number][];
 }
 
 /** Distanza e durata reali (o stimate) tra due punti. null se il server non è raggiungibile. */
@@ -218,10 +220,13 @@ export async function fetchFoodSuggestions(input: {
   locale: Locale;
   base?: GeoPoint | null;
   refresh?: boolean;
+  prefs?: SuggestionPrefs;
 }): Promise<FoodSuggestData> {
   const { tripId, destination, locale, refresh } = input;
   const base = input.base ?? null;
-  const matchKey = `${destination.toLocaleLowerCase('it-IT')}|${locale}|${placeKey(base)}`;
+  const prefs = input.prefs ?? { foodStyle: 'any', budget: 'any' };
+  const prefsKey = `${prefs.foodStyle}:${prefs.budget}`;
+  const matchKey = `${destination.toLocaleLowerCase('it-IT')}|${locale}|${placeKey(base)}|${prefsKey}`;
   const storageKey = `bussola.suggestions.v2.food.${tripId}`;
   const cached = await readSuggestionCache<FoodSuggestData>(storageKey);
   const cacheValid = Boolean(cached && cached.key === matchKey);
@@ -236,6 +241,7 @@ export async function fetchFoodSuggestions(input: {
           destination,
           locale,
           ...(base ? { base: { lat: base.lat, lng: base.lng } } : {}),
+          prefs,
           refresh: refresh === true,
         }),
       },
@@ -282,6 +288,48 @@ export async function fetchStaysSuggestions(input: {
   }
 }
 
+// --- Meteo (F9) ---
+
+export interface WeatherData {
+  destination: string;
+  lat: number;
+  lng: number;
+  units: 'metric';
+  days: WeatherDay[];
+  generatedAt: string;
+}
+
+const WEATHER_TTL_MS = 3 * 60 * 60 * 1000;
+
+/** Previsioni meteo della destinazione (Open-Meteo via server), con cache locale di 3 ore. */
+export async function fetchWeather(
+  destination: string,
+  locale: Locale,
+  opts?: { refresh?: boolean },
+): Promise<WeatherData> {
+  const clean = destination.trim();
+  const storageKey = 'bussola.weather.v1';
+  const matchKey = `${clean.toLocaleLowerCase('it-IT')}|${locale}`;
+  const cached = await readSuggestionCache<WeatherData>(storageKey);
+  const cacheValid = Boolean(cached && cached.key === matchKey);
+  const fresh = cacheValid && cached ? Date.now() - Date.parse(cached.data.generatedAt) < WEATHER_TTL_MS : false;
+  if (!opts?.refresh && cacheValid && cached && fresh) return cached.data;
+  try {
+    const data = await requestJson<WeatherData>(
+      `/api/weather?destination=${encodeURIComponent(clean)}&lang=${locale}`,
+      { method: 'GET' },
+      locale,
+      30000,
+    );
+    if (!data || !Array.isArray(data.days)) throw new GeoClientError(translate(locale, 'today.weatherUnavailable'));
+    await writeSuggestionCache(storageKey, matchKey, data);
+    return data;
+  } catch (error) {
+    if (cacheValid && cached) return cached.data;
+    throw error;
+  }
+}
+
 // --- Import prenotazioni ---
 
 export interface BookingImportResult {
@@ -292,7 +340,7 @@ export interface BookingImportResult {
 }
 
 export async function importBooking(
-  input: { pdfBase64?: string; text?: string; url?: string; filename?: string },
+  input: { pdfBase64?: string; imageBase64?: string; mimeType?: string; text?: string; url?: string; filename?: string },
   locale: Locale,
 ): Promise<BookingImportResult> {
   return requestJson<BookingImportResult>(

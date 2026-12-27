@@ -21,8 +21,10 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { openAttachment } from '@/lib/attachments';
 import { notify } from '@/lib/confirm';
+import { hapticSelection } from '@/lib/haptics';
 import { translate, useI18n } from '@/lib/i18n';
-import { colors, fonts, radius } from '@/lib/theme';
+import { fonts, radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 import type { IoniconName } from './Button';
 
 const DATE_FIELD_KEYS = new Set(['date', 'checkIn', 'checkOut']);
@@ -57,6 +59,8 @@ export async function tryOpenAttachment(att: Attachment, locale: Locale = 'it'):
 }
 
 function AttachmentsRow({ attachments, indent = 0 }: { attachments: Attachment[]; indent?: number }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { locale, t } = useI18n();
   if (!attachments.length) return null;
   return (
@@ -83,6 +87,8 @@ function AttachmentsRow({ attachments, indent = 0 }: { attachments: Attachment[]
 }
 
 export function ItemCard({ item, section, onPress, onToggle, base }: ItemCardProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { locale, t } = useI18n();
   const template = SECTION_TEMPLATES[section.type];
   const checklist = section.type === 'inventory';
@@ -100,16 +106,17 @@ export function ItemCard({ item, section, onPress, onToggle, base }: ItemCardPro
           <Pressable
             onPress={(event) => {
               event.stopPropagation?.();
+              hapticSelection();
               onToggle?.();
             }}
-            hitSlop={10}
+            hitSlop={12}
             testID={`toggle-${item.id}`}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: item.done }}
             accessibilityLabel={t(item.done ? 'item.readyAria' : 'item.notReadyAria', { title: item.title })}
             style={({ pressed }) => [styles.checkbox, item.done && styles.checkboxDone, pressed && { opacity: 0.7 }]}
           >
-            {item.done ? <Ionicons name="checkmark" size={18} color={colors.white} /> : null}
+            {item.done ? <Ionicons name="checkmark" size={18} color={colors.bg} /> : null}
           </Pressable>
           <View style={styles.checkContent}>
             <Text style={[styles.title, item.done && styles.titleDone]}>{item.title}</Text>
@@ -120,6 +127,11 @@ export function ItemCard({ item, section, onPress, onToggle, base }: ItemCardPro
                 </View>
               ) : null}
               {item.fields.qty ? <Text style={styles.qtyText}>× {item.fields.qty}</Text> : null}
+              {item.ai ? (
+                <View style={styles.aiBadge}>
+                  <Text style={styles.aiBadgeText}>✨ {t('trip.aiBadge')}</Text>
+                </View>
+              ) : null}
             </View>
             {item.notes ? (
               <Text style={styles.checkNotes} numberOfLines={2}>
@@ -150,6 +162,11 @@ export function ItemCard({ item, section, onPress, onToggle, base }: ItemCardPro
           <Text style={styles.iconEmoji}>{section.icon}</Text>
         </View>
         <Text style={styles.title}>{item.title}</Text>
+        {item.ai ? (
+          <View style={styles.aiBadge}>
+            <Text style={styles.aiBadgeText}>✨ {t('trip.aiBadge')}</Text>
+          </View>
+        ) : null}
         <Ionicons name="chevron-forward" size={17} color={colors.muted} />
       </View>
 
@@ -221,7 +238,8 @@ export function ItemCard({ item, section, onPress, onToggle, base }: ItemCardPro
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -229,7 +247,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     padding: 14,
   },
-  cardDone: { backgroundColor: '#FBF8F2' },
+  cardDone: { backgroundColor: colors.cardDone },
   pressed: { opacity: 0.9, transform: [{ scale: 0.994 }] },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   iconBubble: {
@@ -287,7 +305,7 @@ const styles = StyleSheet.create({
   },
   notesBox: {
     marginTop: 12,
-    backgroundColor: '#F8F3EA',
+    backgroundColor: colors.noteBg,
     borderRadius: radius.sm,
     borderLeftWidth: 3,
     borderLeftColor: colors.gold,
@@ -324,12 +342,12 @@ const styles = StyleSheet.create({
   },
   checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   checkbox: {
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
     borderRadius: 9,
     borderWidth: 1.8,
     borderColor: colors.lineStrong,
-    backgroundColor: colors.white,
+    backgroundColor: colors.inputBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
@@ -352,6 +370,13 @@ const styles = StyleSheet.create({
   },
   categoryText: { fontFamily: fonts.medium, fontSize: 11.5, color: colors.inkSoft },
   qtyText: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.muted },
+  aiBadge: {
+    backgroundColor: colors.goldSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  aiBadgeText: { fontFamily: fonts.semibold, fontSize: 10.5, color: colors.gold },
   checkNotes: {
     fontFamily: fonts.regular,
     fontSize: 13,

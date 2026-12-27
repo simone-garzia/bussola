@@ -1,4 +1,4 @@
-{
+﻿{
   "expo": {
     "name": "Bussola",
     "slug": "bussola",
@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "bussola",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bussola.app",

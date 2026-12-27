@@ -16,7 +16,8 @@ import { TextField } from '@/components/Field';
 import { MapView } from '@/components/MapView';
 import { searchPlaces, type PlaceSearchResult } from '@/lib/geo';
 import { useI18n } from '@/lib/i18n';
-import { colors, fonts, radius } from '@/lib/theme';
+import { fonts, radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 interface PlaceFieldProps {
   value?: GeoPoint;
@@ -36,6 +37,8 @@ function openUrl(url: string): void {
 
 /** Ricerca luogo (Nominatim via server), anteprima mappa Leaflet e link Google Maps. */
 export function PlaceField({ value, onChange, addressHint, base, testID }: PlaceFieldProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { locale, t } = useI18n();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceSearchResult[] | null>(null);
@@ -229,7 +232,8 @@ export function PlaceField({ value, onChange, addressHint, base, testID }: Place
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   wrap: { gap: 10 },
   title: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
   hint: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: colors.muted },

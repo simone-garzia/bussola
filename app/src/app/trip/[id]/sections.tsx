@@ -30,11 +30,14 @@ import { Banner, SectionTitle } from '@/components/ProgressBar';
 import { confirmAction } from '@/lib/confirm';
 import { useI18n } from '@/lib/i18n';
 import { useTrips } from '@/lib/store';
-import { colors, fonts, layout, radius, shadow } from '@/lib/theme';
+import { fonts, layout, radius, shadow, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 const MAX_SECTIONS_HINT = 20;
 
 export default function SectionsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string }>();
   const tripId = typeof params.id === 'string' ? params.id : '';
@@ -73,6 +76,8 @@ export default function SectionsScreen() {
 type RenameState = { mode: 'create' } | { mode: 'rename'; sectionId: string; title: string; icon: string } | null;
 
 function SectionsManager({ trip, onClose }: { trip: Trip; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const { locale, t } = useI18n();
   const { addSection, renameSection, removeSection, moveSection } = useTrips();
@@ -368,7 +373,8 @@ function SectionsManager({ trip, onClose }: { trip: Trip; onClose: () => void })
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   centered: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   column: { flex: 1, width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' },

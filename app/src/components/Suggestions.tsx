@@ -28,12 +28,36 @@ import {
   type TextSuggestion,
 } from '@/lib/geo';
 import { useI18n } from '@/lib/i18n';
-import { loadServerUrl } from '@/lib/settings';
+import {
+  DEFAULT_SUGGESTION_PREFS,
+  loadServerUrl,
+  loadSuggestionPrefs,
+  type BudgetPref,
+  type FoodStylePref,
+  type SuggestionPrefs,
+} from '@/lib/settings';
 import { useTrips } from '@/lib/store';
-import { colors, fonts, radius } from '@/lib/theme';
+import { fonts, radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 import type { TranslationKey } from '@/lib/translations';
+import { SuggestionsSkeleton } from './Skeleton';
 
 type TFunc = (key: TranslationKey, params?: Record<string, string | number>) => string;
+
+const FOOD_STYLE_KEYS: Record<FoodStylePref, TranslationKey> = {
+  any: 'settings.foodStyle.any',
+  local: 'settings.foodStyle.local',
+  vegetarian: 'settings.foodStyle.vegetarian',
+  vegan: 'settings.foodStyle.vegan',
+  street: 'settings.foodStyle.street',
+  fine: 'settings.foodStyle.fine',
+};
+const BUDGET_KEYS: Record<BudgetPref, TranslationKey> = {
+  any: 'settings.budget.any',
+  low: 'settings.budget.low',
+  mid: 'settings.budget.mid',
+  high: 'settings.budget.high',
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Filtri
@@ -99,6 +123,8 @@ function FilterPill({
   onPress: () => void;
   testID?: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -129,6 +155,8 @@ function SuggestionFilters({
   locale: Locale;
   testID: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { t } = useI18n();
   const set = (patch: Partial<FilterState>) => onChange({ ...filters, ...patch });
   return (
@@ -274,6 +302,8 @@ function SmallLink({
   accessibilityLabel: string;
   testID?: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       onPress={() => openUrl(url)}
@@ -290,6 +320,8 @@ function SmallLink({
 }
 
 function AddButton({ added, onPress, name, testID }: { added: boolean; onPress: () => void; name: string; testID?: string }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { t } = useI18n();
   return (
     <Pressable
@@ -300,7 +332,7 @@ function AddButton({ added, onPress, name, testID }: { added: boolean; onPress: 
       testID={testID}
       style={({ pressed }) => [styles.addBtn, added && styles.addBtnDone, pressed && { opacity: 0.8 }]}
     >
-      <Ionicons name={added ? 'checkmark' : 'add'} size={15} color={added ? colors.success : colors.white} />
+      <Ionicons name={added ? 'checkmark' : 'add'} size={15} color={added ? colors.success : colors.onPrimary} />
       <Text style={[styles.addBtnText, added && styles.addBtnTextDone]}>{added ? t('suggest.added') : t('suggest.add')}</Text>
     </Pressable>
   );
@@ -329,6 +361,8 @@ function PlaceRow({
   locale: Locale;
   testID: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { t } = useI18n();
   const centerDistance = center ? haversineMeters(center, place) : null;
   const hotelDistance = base ? haversineMeters(base, place) : null;
@@ -409,6 +443,8 @@ function TextRow({
   testID: string;
   extraLink?: { label: string; url: string; accessibilityLabel: string };
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const band = priceBand(item.priceLevel);
   return (
     <View style={styles.row} testID={testID}>
@@ -428,6 +464,8 @@ function TextRow({
 }
 
 function EmptyFilters({ onReset }: { onReset: () => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { t } = useI18n();
   return (
     <View style={styles.emptyBox}>
@@ -442,6 +480,8 @@ function EmptyFilters({ onReset }: { onReset: () => void }) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; section: Section; base: GeoPoint | null }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { locale, t } = useI18n();
   const { addItem } = useTrips();
   const router = useRouter();
@@ -451,10 +491,21 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
   const [data, setData] = useState<FoodSuggestData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [prefs, setPrefs] = useState<SuggestionPrefs>(DEFAULT_SUGGESTION_PREFS);
+  useEffect(() => {
+    let cancelled = false;
+    loadSuggestionPrefs().then((stored) => {
+      if (!cancelled) setPrefs(stored);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const destination = trip.destination.trim();
   const baseKey = base ? `${base.lat.toFixed(2)},${base.lng.toFixed(2)}` : 'center';
-  const requestKey = `${destination.toLocaleLowerCase('it-IT')}|${locale}|${baseKey}`;
+  const prefsKey = `${prefs.foodStyle}:${prefs.budget}`;
+  const requestKey = `${destination.toLocaleLowerCase('it-IT')}|${locale}|${baseKey}|${prefsKey}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   // Chiave per cui è già stato tentato un caricamento automatico (riuscito o fallito):
   // evita che un errore di rete faccia ripartire il caricamento all'infinito.
@@ -468,7 +519,7 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
       else setLoading(true);
       setError(null);
       try {
-        const result = await fetchFoodSuggestions({ tripId: trip.id, destination, locale, base, refresh });
+        const result = await fetchFoodSuggestions({ tripId: trip.id, destination, locale, base, refresh, prefs });
         setData(result);
         setLoadedKey(requestKey);
       } catch (err) {
@@ -479,7 +530,7 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
         setRefreshing(false);
       }
     },
-    [destination, trip.id, locale, base, requestKey, t],
+    [destination, trip.id, locale, base, requestKey, t, prefs],
   );
 
   useEffect(() => {
@@ -565,12 +616,15 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
       {open ? (
         <View style={styles.cardBody}>
           {!destination ? null : loading ? (
-            <View style={styles.loadingRow}>
-              <ActivityIndicator color={colors.primary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardSubtitle}>{t('suggest.loading')}</Text>
-                {remoteServer ? <Text style={styles.cardSubtitle}>{t('suggest.loadingRemote')}</Text> : null}
+            <View style={{ gap: 8 }}>
+              <View style={styles.loadingRow}>
+                <ActivityIndicator color={colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cardSubtitle}>{t('suggest.loading')}</Text>
+                  {remoteServer ? <Text style={styles.cardSubtitle}>{t('suggest.loadingRemote')}</Text> : null}
+                </View>
               </View>
+              <SuggestionsSkeleton rows={3} />
             </View>
           ) : error && !data ? (
             <View style={styles.emptyBox}>
@@ -582,6 +636,14 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
             </View>
           ) : data ? (
             <>
+              {prefs.foodStyle !== 'any' || prefs.budget !== 'any' ? (
+                <Text style={styles.cardSubtitle}>
+                  {t('assistant.prefsActive', {
+                    style: t(FOOD_STYLE_KEYS[prefs.foodStyle]),
+                    budget: t(BUDGET_KEYS[prefs.budget]),
+                  })}
+                </Text>
+              ) : null}
               <SuggestionFilters
                 filters={filters}
                 onChange={setFilters}
@@ -671,6 +733,8 @@ export function FoodSuggestionsCard({ trip, section, base }: { trip: Trip; secti
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; section: Section; base: GeoPoint | null }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { locale, t } = useI18n();
   const { addItem } = useTrips();
   const router = useRouter();
@@ -787,12 +851,15 @@ export function StaysSuggestionsCard({ trip, section, base }: { trip: Trip; sect
       {open ? (
         <View style={styles.cardBody}>
           {!destination ? null : loading ? (
-            <View style={styles.loadingRow}>
-              <ActivityIndicator color={colors.primary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardSubtitle}>{t('suggest.loading')}</Text>
-                {remoteServer ? <Text style={styles.cardSubtitle}>{t('suggest.loadingRemote')}</Text> : null}
+            <View style={{ gap: 8 }}>
+              <View style={styles.loadingRow}>
+                <ActivityIndicator color={colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cardSubtitle}>{t('suggest.loading')}</Text>
+                  {remoteServer ? <Text style={styles.cardSubtitle}>{t('suggest.loadingRemote')}</Text> : null}
+                </View>
               </View>
+              <SuggestionsSkeleton rows={3} />
             </View>
           ) : error && !data ? (
             <View style={styles.emptyBox}>
@@ -898,7 +965,8 @@ export function walkingEstimateLabel(from: GeoPoint, to: GeoPoint, locale: Local
   return formatRouteEstimate(estimateRoute(from, to, 'walking'), 'walking', locale);
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -939,7 +1007,7 @@ const styles = StyleSheet.create({
   },
   pillSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
   pillText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.inkSoft },
-  pillTextSelected: { color: colors.white },
+  pillTextSelected: { color: colors.bg },
   filterFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 3 },
   filterCount: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.ink },
   resetText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.primary },
@@ -994,7 +1062,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   addBtnDone: { backgroundColor: colors.successSoft },
-  addBtnText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.white },
+  addBtnText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.onPrimary },
   addBtnTextDone: { color: colors.success },
   smallLink: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   smallLinkText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.teal },

@@ -22,9 +22,12 @@ import { importBooking, type BookingImportResult } from '@/lib/geo';
 import { useI18n } from '@/lib/i18n';
 import { notificationsSupported, requestNotificationPermission } from '@/lib/notifications';
 import { useTrips } from '@/lib/store';
-import { colors, fonts, layout, radius } from '@/lib/theme';
+import { fonts, layout, radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 export default function ImportBookingScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string; sectionId?: string }>();
   const tripId = typeof params.id === 'string' ? params.id : '';
@@ -64,6 +67,8 @@ export default function ImportBookingScreen() {
 }
 
 function ImportForm({ trip, sectionId, onClose }: { trip: Trip; sectionId: string; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { locale, t } = useI18n();
@@ -115,8 +120,11 @@ function ImportForm({ trip, sectionId, onClose }: { trip: Trip; sectionId: strin
     setError(null);
     try {
       const base64 = await readAttachmentBase64(att, locale);
-      if (!base64) throw new Error(t('import.pdfReadError'));
-      const res = await importBooking({ pdfBase64: base64, filename: att.name }, locale);
+      if (!base64) throw new Error(att.mimeType.startsWith('image/') ? t('import.photoReadError') : t('import.pdfReadError'));
+      // PDF → testo (pdfjs); foto/screenshot → OCR sul server (F11).
+      const res = att.mimeType.startsWith('image/')
+        ? await importBooking({ imageBase64: base64, mimeType: att.mimeType, filename: att.name }, locale)
+        : await importBooking({ pdfBase64: base64, filename: att.name }, locale);
       applyResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('import.error'));
@@ -125,10 +133,10 @@ function ImportForm({ trip, sectionId, onClose }: { trip: Trip; sectionId: strin
     }
   };
 
-  const handlePickPdf = async () => {
+  const handlePickPdf = async (imagesOnly = false) => {
     setError(null);
     try {
-      const att = await pickAndStoreFile(locale);
+      const att = await pickAndStoreFile(locale, imagesOnly ? 'image/*' : '*/*');
       if (!att) return;
       if (attachmentRef.current) void deleteAttachmentFile(attachmentRef.current).catch(() => undefined);
       setAttachmentBoth(att);
@@ -262,10 +270,21 @@ function ImportForm({ trip, sectionId, onClose }: { trip: Trip; sectionId: strin
                     loading={busy === 'pdf'}
                     disabled={busyAny}
                     onPress={() => {
-                      void handlePickPdf();
+                      void handlePickPdf(false);
                     }}
                     testID="import-pick-pdf"
                   />
+                  <Button
+                    title={busy === 'pdf' ? t('import.analyzing') : t('import.photoButton')}
+                    icon="camera-outline"
+                    variant="secondary"
+                    disabled={busyAny}
+                    onPress={() => {
+                      void handlePickPdf(true);
+                    }}
+                    testID="import-pick-photo"
+                  />
+                  <Text style={styles.photoHint}>{t('import.photoHint')}</Text>
                 </View>
 
                 <View style={styles.orRow}>
@@ -439,7 +458,8 @@ function ImportForm({ trip, sectionId, onClose }: { trip: Trip; sectionId: strin
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   centered: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
@@ -476,6 +496,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pdfName: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.ink },
+  photoHint: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.muted },
   pdfMeta: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.muted, marginTop: 1 },
   removeBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

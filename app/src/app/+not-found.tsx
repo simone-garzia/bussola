@@ -6,9 +6,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { useI18n } from '@/lib/i18n';
-import { colors, fonts } from '@/lib/theme';
+import { fonts, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 export default function NotFoundScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { t } = useI18n();
   return (
@@ -25,7 +28,8 @@ export default function NotFoundScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   box: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
   icon: {

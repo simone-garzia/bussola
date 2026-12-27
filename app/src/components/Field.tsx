@@ -14,7 +14,8 @@ import {
 
 import type { IoniconName } from './Button';
 import { useI18n } from '@/lib/i18n';
-import { colors, fonts, radius } from '@/lib/theme';
+import { fonts, radius, type Palette } from '@/lib/theme';
+import { useTheme, useThemedStyles } from '@/lib/themeContext';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -30,6 +31,8 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
   { label, hint, error, optional, leadingIcon, containerStyle, inputStyle, multiline, onFocus, onBlur, ...rest },
   ref,
 ) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [focused, setFocused] = useState(false);
   const { t } = useI18n();
   return (
@@ -55,7 +58,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
           ref={ref}
           {...rest}
           multiline={multiline}
-          placeholderTextColor="#A2ACAF"
+          placeholderTextColor={colors.muted}
           selectionColor={colors.primary}
           onFocus={(event) => {
             setFocused(true);
@@ -86,7 +89,8 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
 // Su web togliamo l'outline azzurro di default: il bordo del campo evidenzia già il focus.
 const webInputReset = { outlineStyle: 'none' } as unknown as TextStyle;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
   wrap: { gap: 6 },
   label: {
     fontFamily: fonts.semibold,
@@ -103,7 +107,7 @@ const styles = StyleSheet.create({
   box: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: colors.inputBg,
     borderWidth: 1.5,
     borderColor: colors.line,
     borderRadius: radius.md,
@@ -117,7 +121,7 @@ const styles = StyleSheet.create({
   },
   boxFocused: {
     borderColor: colors.primary,
-    backgroundColor: colors.white,
+    backgroundColor: colors.inputBg,
   },
   boxError: {
     borderColor: colors.danger,
