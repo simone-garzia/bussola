@@ -1,6 +1,6 @@
 # 🧭 Bussola
 
-**Organizzatore di viaggi local-first per iOS, Android e web**, con sezioni personalizzabili, allegati (PDF, foto, link) e un assistente AI che aggiorna l'itinerario e spunta la valigia. **Interfaccia e assistente in italiano e inglese.**
+**Organizzatore di viaggi local-first per iOS, Android e web**, con sezioni personalizzabili, allegati (PDF, foto, link), **luoghi su mappa con distanze e indicazioni Google Maps**, **prenotazioni con import biglietti e promemoria**, **suggerimenti automatici con filtri** (cibo tipico, dove dormire), **lista valigia predefinita** e un assistente AI che aggiorna l'itinerario e spunta la valigia. **Interfaccia e assistente in italiano e inglese.**
 
 > Un progetto per ogni viaggio. Dentro, le schede che ti servono: voli, pernottamenti, spostamenti, cibo tipico, biglietti, inventario, note… e tutto ciò che aggiungi tu.
 
@@ -14,6 +14,10 @@
 | ![Assistente AI al lavoro](docs/screenshots/assistente-ai.jpg) | ![Calendario nel form viaggio](docs/screenshots/calendario.jpg) | ![Impostazioni, backup e server AI](docs/screenshots/impostazioni.jpg) |
 | **English — viaggio** | **English — assistente demo** | **English — impostazioni** |
 | ![Dettaglio viaggio in inglese](docs/screenshots/dettaglio-voli-en.jpg) | ![Assistente demo in inglese](docs/screenshots/assistente-demo-en.jpg) | ![Impostazioni in inglese con selettore lingua](docs/screenshots/impostazioni-en.jpg) |
+| **Prenotazioni e visite** | **Suggerimenti Cibo con filtri** | **Lista valigia predefinita** |
+| ![Prenotazioni e visite con distanze e promemoria](docs/screenshots/prenotazioni-visite.jpg) | ![Suggerimenti cibo con filtri](docs/screenshots/suggerimenti-cibo.jpg) | ![Lista valigia predefinita](docs/screenshots/inventario-lista-predefinita.jpg) |
+| **Mappa del viaggio** | **Luogo e mappa nella prenotazione** | **Import biglietto** |
+| ![Mappa del viaggio](docs/screenshots/mappa-viaggio.jpg) | ![Dettaglio luogo e mappa](docs/screenshots/dettaglio-luogo-mappa.jpg) | ![Import biglietto](docs/screenshots/import-biglietto.jpg) |
 
 *(Screenshot della versione web, 1000 px di larghezza. Su telefono l'interfaccia è la stessa, adattata alla larghezza dello schermo. La lingua si cambia al volo da Impostazioni.)*
 
@@ -560,10 +564,11 @@ Note operative:
 - **EAS compila dal commit Git**: committa le modifiche prima di lanciare una build (il progetto ignora `node_modules/`, `dist/`, `.expo/`, `app/android/`, `app/ios/`, `builds/`).
 - **Firma Android**: EAS ha generato e custodisce il keystore; va conservato (le build future devono usare lo stesso).
 - **Firma iOS**: la distribuzione interna richiede Apple Developer Program attivo, accesso Apple ID con 2FA e UDID dell'iPhone registrato. In ambienti non interattivi (CI/agenti) la build iOS fallisce finché le credenziali non sono configurate.
+- **Moduli nativi Sessione 4**: `expo-notifications`, `react-native-webview`, `expo-build-properties` (cleartext LAN per il server locale) sono inclusi in `app.json`; richiedono una **nuova build** per essere presenti sul telefono. La build `preview` del commit `05aa96b` (`fd941920…`) è stata avviata il 27/12/2026 con questi moduli; il vecchio APK `45672de4` non li contiene.
 - **Artefatti locali** (scaricati con `eas build:download` e copiati a mano in `builds/`):
-  - `builds/bussola-development-752c92d9.apk` — 265,2 MB, development client, sha256 `81378c4ea830b8403a4d63cf68bb6c02aa6d8db7f76f372289d26646d6b43c9e`
-  - `builds/bussola-preview-45672de4.apk` — 99,5 MB, autonomo (contiene `assets/index.android.bundle`), sha256 `3a3d211445580bf0afabda59d7361d347f56c2b99cfddb816e649195e8d0a785`
-- **Server AI sul telefono**: in `preview` l'app funziona senza PC, ma l'assistente (anche in modalità demo, che è del server) ha bisogno del server: da un telefono fisico l'indirizzo predefinito `localhost`/`10.0.2.2` non funziona, quindi imposta in **Impostazioni** `http://<IP-del-PC>:8787` (PC e telefono sulla stessa Wi-Fi, `npm run server` attivo; senza chiave il server risponde in demo). Per una build destinata a più utenti serve un server pubblico HTTPS, predefinibile con `EXPO_PUBLIC_AI_SERVER_URL` al momento della build.
+  - `builds/bussola-development-752c92d9.apk` — 265,2 MB, development client (Sessione 3), sha256 `81378c4ea830b8403a4d63cf68bb6c02aa6d8db7f76f372289d26646d6b43c9e`
+  - `builds/bussola-preview-45672de4.apk` — 99,5 MB, autonomo v1 senza moduli Sessione 4 (contiene `assets/index.android.bundle`), sha256 `3a3d211445580bf0afabda59d7361d347f56c2b99cfddb816e649195e8d0a785`
+- **Server sul telefono**: in `preview` l'app funziona senza PC per dati locali, valigia, mappa già in cache e link Google Maps, ma **assistente, ricerca luoghi, percorsi, suggerimenti e import** hanno bisogno del server Bussola: da un telefono fisico `localhost`/`10.0.2.2` non funziona, quindi imposta in **Impostazioni** `http://<IP-del-PC>:8787` (PC e telefono sulla stessa Wi-Fi, `npm run server` attivo; senza chiave il server risponde in demo). Per una build destinata a più utenti serve un server pubblico HTTPS, predefinibile con `EXPO_PUBLIC_AI_SERVER_URL` al momento della build.
 - **Aggiornamenti**: non è configurato EAS Update (OTA); ogni modifica al codice richiede una nuova build/APK.
 - Icone e splash sono già generate in `app/assets/images/` (rigenerabili con `node scripts/generate-icons.mjs`).
 
