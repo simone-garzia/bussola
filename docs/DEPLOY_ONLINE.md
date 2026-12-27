@@ -1,5 +1,17 @@
 # Server online gratuito per Bussola
 
+> **✅ Deploy completato il 27/12/2026 — server online attivo e verificato**
+>
+> - **URL da usare nell'app** (Impostazioni → URL server AI): **https://bussola-server-e8av.onrender.com**
+> - Servizio Render `bussola-server-e8av` (`srv-dcomtvcipgvc7381kiog`) · blueprint `bussola` (`exs-dcomttuk1f9s73c87db0`) · workspace `My Workspace` · regione Francoforte · piano **Free** · modalità **demo** (nessuna `AI_API_KEY`)
+> - Repo GitHub pubblico: https://github.com/simone-garzia/bussola (account `simone-garzia`), branch `main`
+> - Verifiche: `/api/health` 200 `{"ok":true,"service":"bussola-ai","mode":"demo"}`; ricerca luoghi (Colosseo); percorso a piedi (2,06 km / 27 min); Cibo Parigi (3 piatti Wikivoyage + 12 locali OSM); Pernottamenti Siena (8 strutture OSM); import prenotazione (data, ora, codice); chat demo.
+> - **Overpass**: dal worker Render `overpass-api.de` non rispondeva (0 locali); aggiunto fallback su specchi pubblici nel server (commit `8358516`) e `OVERPASS_URL=https://overpass.private.coffee/api/interpreter` tra le env del servizio. Dopo il redeploy i locali/strutture OSM arrivano regolarmente.
+> - **Aggiornamenti**: `git push` su `main` (autoDeploy attivo); se il deploy non parte da solo: `render deploys create srv-dcomtvcipgvc7381kiog --confirm` oppure *Manual Deploy* nel pannello Render.
+> - **Nota app**: l'APK `cc927ca4` è precedente agli adattamenti per il server online (preflight fino a 75 s). Con Render in pausa (dopo 15 min) il primo controllo può scadere in 6 s: riprovare dopo 30–60 s. Una nuova build con `EXPO_PUBLIC_AI_SERVER_URL` preimpostato elimina anche la configurazione manuale.
+>
+> Le sezioni seguenti restano la procedura di riferimento (per ricreare il servizio da zero o capire come funziona).
+
 Questa guida spiega come spostare il server Bussola dal PC a un servizio online gratuito, così che l'app sul telefono funzioni anche senza PC accesso e anche fuori casa (dati mobili).
 
 **Cosa va online:** solo il server Node (`server/` + `packages/core/`): API per suggerimenti Cibo/Pernottamenti, ricerca luoghi, percorsi, import prenotazioni, assistente (demo/AI). **I dati dell'utente restano sul telefono** (viaggi, allegati, checklist, backup): il server non salva nulla dei viaggi, solo una cache temporanea delle risposte pubbliche (Wikivoyage/OpenStreetMap/routing) che si può perdere a ogni riavvio.
