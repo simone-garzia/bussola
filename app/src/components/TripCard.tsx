@@ -104,32 +104,32 @@ export function TripCard({ trip }: { trip: Trip }) {
           </Text>
         </View>
 
-        <View style={styles.rowBetween}>
-          <View style={styles.iconRow}>
-            {mini.map((section) => (
-              <View
-                key={section.id}
-                style={[styles.miniIcon, { backgroundColor: SECTION_TEMPLATES[section.type].accent }]}
-              >
-                <Text style={styles.miniEmoji}>{section.icon}</Text>
-              </View>
-            ))}
-            {extra > 0 ? <Text style={styles.moreText}>+{extra}</Text> : null}
-            {mini.length === 0 ? <Text style={styles.metaText}>{t('card.noSections')}</Text> : null}
-          </View>
-          {invProgress ? (
-            <View style={styles.invWrap}>
-              <ProgressBar
-                value={invProgress.total ? invProgress.done / invProgress.total : 0}
-                height={6}
-                style={styles.invBar}
-              />
-              <Text style={styles.invText}>
-                {t('card.packedShort', { done: invProgress.done, total: invProgress.total })}
-              </Text>
+        {/* Icone delle sezioni su una riga a capo libero e, sotto, la barra valigia a tutta larghezza:
+            così non si sovrappongono quando le sezioni sono tante. */}
+        <View style={styles.iconRow}>
+          {mini.map((section) => (
+            <View
+              key={section.id}
+              style={[styles.miniIcon, { backgroundColor: SECTION_TEMPLATES[section.type].accent }]}
+            >
+              <Text style={styles.miniEmoji}>{section.icon}</Text>
             </View>
-          ) : null}
+          ))}
+          {extra > 0 ? <Text style={styles.moreText}>+{extra}</Text> : null}
+          {mini.length === 0 ? <Text style={styles.metaText}>{t('card.noSections')}</Text> : null}
         </View>
+        {invProgress ? (
+          <View style={styles.invWrap}>
+            <ProgressBar
+              value={invProgress.total ? invProgress.done / invProgress.total : 0}
+              height={6}
+              style={styles.invBar}
+            />
+            <Text style={styles.invText} numberOfLines={1}>
+              {t('card.packedShort', { done: invProgress.done, total: invProgress.total })}
+            </Text>
+          </View>
+        ) : null}
 
         {infoText ? (
           <View style={styles.infoRow}>
@@ -209,7 +209,7 @@ const createStyles = (colors: Palette) =>
   rowCenter: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   dateText: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.ink, flexShrink: 1 },
   metaText: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.muted },
-  iconRow: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
+  iconRow: { flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap', rowGap: 6 },
   miniIcon: {
     width: 28,
     height: 28,
@@ -220,8 +220,8 @@ const createStyles = (colors: Palette) =>
   miniEmoji: { fontSize: 13.5, lineHeight: 19 },
   moreText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.muted, marginLeft: 2 },
   invWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  invBar: { width: 48 },
-  invText: { fontFamily: fonts.semibold, fontSize: 11.5, color: colors.inkSoft },
+  invBar: { flex: 1 },
+  invText: { fontFamily: fonts.semibold, fontSize: 11.5, color: colors.inkSoft, flexShrink: 0 },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
